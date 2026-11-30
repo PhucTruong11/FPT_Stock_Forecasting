@@ -1,0 +1,9 @@
+{
+  "frozen_before_2026_prediction_utc": "2026-11-25T09:51:13.902680+00:00",
+  "selected": {
+    "Prophet_calendar": "cp005_y0",
+    "Prophet_returns6": "cp005_y0"
+  },
+  "rule": "per variant, lowest equal-year mean raw h1 RMSE on 2022-2025 only; exact ties follow grid order",
+  "automatic_promotion": false
+}

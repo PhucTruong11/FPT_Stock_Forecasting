@@ -17,3 +17,6 @@ fastapi>=0.115.0
 uvicorn>=0.30.0
 streamlit>=1.40.0
 httpx>=0.27.0
+# Offline research only; not needed by the Ridge API/dashboard deployment.
+prophet==1.5.0
+cmdstanpy==1.3.2

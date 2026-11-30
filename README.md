@@ -4,7 +4,11 @@
 
 Hiện chốt **Ridge với 6 feature lợi suất, alpha 100, cửa sổ train 3 năm** làm hướng chính. Demo local mặc định `Ridge+bias60`; giữ Ridge chưa hiệu chỉnh và Zero Return để đối chứng. LSTM được giữ trong thực nghiệm lịch sử. Chưa chứng minh lợi thế dự báo tương lai ổn định.
 
-Đối chứng train cuối01/11 đã so3năm/5năm/toàn bộ từ2018 trên cùng ngày: validation walk-forward2022–2025 chọn3năm, nhưng lợi thế RMSE chỉ0,10–0,17% và CI chứa0. Năm2026 đã xem chỉ dùng chẩn đoán; toàn bộ lịch sử có lợi ở vài chỉ số nhiều phiên nhưng chưa vượt baseline. Ba candidate tới29/10 được lưu riêng, không thay API; tái fit3y khớp đúng SHA của weights đang chạy. Bảng/biểu đồ và kết luận ở [TRAINING_HISTORY.md](TRAINING_HISTORY.md).
+Đối chứng ngày 01/11 đã so cửa sổ 3 năm, 5 năm và toàn bộ từ 2018 trên cùng ngày: Validation walk-forward 2022–2025 chọn 3 năm, nhưng lợi thế RMSE chỉ 0,10–0,17% và CI chứa 0. Năm 2026 đã xem chỉ dùng chẩn đoán; toàn bộ lịch sử có lợi ở vài chỉ số nhiều phiên nhưng chưa vượt baseline. Ba candidate tới 29/10 được lưu riêng, không thay API; tái fit 3y khớp đúng SHA của weights đang chạy. Bảng/biểu đồ và kết luận ở [TRAINING_HISTORY.md](TRAINING_HISTORY.md).
+
+**Bổ sung 25/11/2026 — Prophet theo đề nghị của giảng viên:** đã thực hiện **36 fit mới**, so cùng snapshot/ngày đích với Ridge. Prophet có sai số thấp hơn ở đối chứng hồi cứu 2026, nhưng kém Ridge về mean Validation 2022–2025; chưa thay bundle API. Xem [thử nghiệm Prophet và kết luận](TRAINING_HISTORY.md#17a-đợt-9-prophet-đối-chứng-với-ridge--25112026).
+
+**Đối chứng tiếp theo cùng ngày:** đã train lại cả **Ridge, LSTM và Prophet** trên cùng Vietcap, h=1, cửa sổ 3 năm; LSTM thử 2 cấu hình × 3 seed, chọn epoch bên trong Train. Tổng **72 lời gọi fit**, gồm pilot/refit. LSTM chưa vượt Ridge hiện tại về Validation/h=1 trong lượt này; API giữ nguyên. [Bảng và biểu đồ ba model](TRAINING_HISTORY.md#17b-đợt-10-train-lại-ridge-lstm-và-prophet-trên-cùng-giao-thức--25112026).
 
 ![Luồng dự án](docs/assets/pipeline.svg)
 
@@ -140,6 +144,8 @@ Vì vậy, đây **không phải ba model được train độc lập**. LSTM/XG
 | `models/experiments/20261025T132243824425Z/` | Lượt Colab/GPU đối chiếu với CPU reference trên cùng dữ liệu, split và cấu hình | Không |
 | `models/research/` | Weights của các study sau đó: robustness, nguồn dữ liệu, window train, Ridge refinement, bias/recency, classifier/selective và gap/thân nến | Không nạp trực tiếp; bộ được chọn đã đóng gói riêng vào `local_demo/` |
 | `models/research/final-window_20261101T014607720130Z/` | Đối chứng train cuối: 3 năm, 5 năm và toàn bộ từ 2018; giữ candidate riêng, không tự thay bundle đang chạy | Không |
+| `models/research/prophet_20261125T095057251991Z/` | 36 model Prophet serialize bằng JSON; gồm các fold chọn cấu hình và candidate nghiên cứu tới 29/10. Bản nén được lưu cùng report để tái lập | Không; API vẫn chỉ nạp bundle Ridge đã chọn |
+| `models/research/joint_20261125T103911825555Z/` | Đối chứng mới Ridge/LSTM/Prophet trên Vietcap: LSTM nhiều seed, scaler theo từng Train, pilot chọn epoch và full refit; có ZIP weights trong report | Không; đây là các artifact nghiên cứu riêng |
 
 `experiments/` và `research/` được giữ để tái lập, so sánh và giải thích quyết định chọn model, kể cả những lượt không cải thiện. Các study dùng model, nguồn và cohort khác nhau; không lấy metric của chúng gắn cho bundle serving hiện tại.
 
@@ -179,6 +185,129 @@ flowchart LR
 ```
 
 Xem [kiến trúc và khái niệm ML](ARCHITECTURE.md) để phân biệt supervised, classification, clustering, split, leakage và drift.
+
+## Huấn luyện, dự đoán và mô phỏng khác nhau thế nào?
+
+**Project có cả dự đoán và mô phỏng. Huấn luyện diễn ra offline trên dữ liệu thật; API dùng model đã học để dự đoán.** Việc lặp model và lấy mẫu sai số mới là phần mô phỏng. Bấm nút trên dashboard không huấn luyện lại model.
+
+| Khái niệm | Trong project này làm gì? | Ví dụ / vị trí |
+| --- | --- | --- |
+| **Huấn luyện — training** | Dùng các cặp đầu vào và nhãn lịch sử để học tham số. Ridge học scaler, 6 hệ số và intercept; Validation dùng chọn cấu hình | Các script trong `src/models/`; kết quả ở `TRAINING_HISTORY.md` |
+| **Dự đoán một bước — prediction** | Từ thông tin có đến sau đóng cửa origin `t`, ước lượng return của phiên hợp lệ kế tiếp rồi quy ra giá đóng cửa | `/predict`, `LocalRidgeService.predict()`; model được train đúng mục tiêu **h=1** |
+| **Dự báo đệ quy nhiều bước — recursive forecast** | Lấy Close vừa dự báo làm đầu vào tính feature cho bước kế tiếp. Đây là dự báo nhiều bước được xây bằng một model h=1, đồng thời là một kịch bản mô phỏng có điều kiện | `/forecast`, đường dự báo tuần/tháng/chọn ngày trong `forecast_path.py` |
+| **Mô phỏng ngẫu nhiên — residual bootstrap** | Lấy mẫu sai số lịch sử để tạo nhiều đường giá có thể xảy ra quanh dự báo điểm | 512 đường, khối 5 quan sát; lấy P10/P90 tại từng bước để vẽ vùng kịch bản |
+| **Backtest / rolling-origin** | Giả lập đang đứng tại từng ngày trong quá khứ, chỉ dùng thông tin đã có ở ngày đó, rồi đối chiếu với nhãn xuất hiện sau | Trang Đối chứng và các study; model train ≤2025 được dùng chấm 2026 |
+| **Quan sát thực tế** | Hiển thị giá đã được nhà cung cấp trả về cho ngày đã qua | Nến/đường giá lịch sử; chart riêng **Giá thực tế sau snapshot so với dự báo** |
+
+**Điểm khác nhau:** dự đoán là **ước lượng một đại lượng chưa biết**; mô phỏng là **chạy một quá trình theo giả định**. Hai khái niệm có thể xuất hiện cùng lúc: tuần/tháng ở đây là dự báo đệ quy, thực hiện bằng cách mô phỏng các bước tương lai. Một đường mô phỏng trông hợp lý chưa chứng minh dự báo chính xác; phải so với giá thật trên đúng ngày đích và giao thức không nhìn trước.
+
+### Từ dữ liệu thật đến model đã học
+
+1. **Lấy snapshot FPT:** lưu OHLCV, nguồn, thời gian và SHA-256 để biết chính xác bộ dữ liệu nào được dùng. Yahoo phục vụ reference ban đầu; nghiên cứu sau dùng snapshot Vietcap đã đối chiếu nguồn.
+2. **Kiểm tra/làm sạch:** kiểm tra trùng ngày, thiếu giá, Volume và hình học nến; loại/cách ly dòng không hợp lệ theo contract. Không tự chèn phiên ngày lễ hoặc điền giá tương lai. Chỉ giữ các quan sát hợp lệ có giao dịch để tạo nhãn next observation.
+3. **Tạo feature và nhãn:** 6 đầu vào Ridge được tính từ Close đã biết đến `t`; nhãn `y_t = log(Close_next / Close_t)` được tính khi phiên kế tiếp đã có dữ liệu. Nhãn nằm **sau** origin, không đưa vào feature. Đầu pipeline vẫn bỏ 49 phiên warm-up để giữ cohort tương thích; vector Ridge6 có thể tính từ 21 Close gần nhất.
+4. **Chia theo thời gian:** Train đứng trước Validation và phần đánh giá. Ví dụ fold chấm 2025: train cửa sổ 3 năm với **nhãn ≤31/12/2024**, sau đó chấm 2025. Scaler chỉ fit trên Train; hàng có origin trước cutoff nhưng nhãn sau cutoff vẫn bị loại khỏi Train.
+5. **Fit và chọn:** Ridge dùng scikit-learn; XGBoost dùng thư viện XGBoost; LSTM dùng TensorFlow/Keras. So cùng ngày đích với Zero Return/Train Mean, xem RMSE, MAE, Hit và Balanced. Validation chọn cấu hình; phần đã xem nhiều lần chỉ là đối chứng hồi cứu, không gọi là holdout mới.
+6. **Đóng gói:** giữ weights, scaler, calibration, snapshot và manifest. API nạp bundle và suy luận, không tải dữ liệu mới hoặc fit trong request. `ridge6_20261029` hiện có 746 mẫu train trong cửa sổ 3 năm; không lấy điểm của model train ≤2025 gắn cho bundle này.
+
+### Model dự đoán giá như thế nào?
+
+Tại origin `t`, gọi `x_t` là vector 6 feature. Ridge tính `r̂_t = Ridge(StandardScaler(x_t))`; bản hiệu chỉnh cộng `bias60` để được `r̂_t + b`. Giá dự báo một bước là:
+
+```text
+Close dự báo = Close origin × exp(log return dự báo)
+```
+
+Ví dụ với snapshot **29/10/2026**, Close **52.700 VND**, Ridge+bias60 cho log return khoảng **−0,004349**, tức simple return **−0,434%**, tương ứng khoảng **52.471 VND** cho quan sát kế tiếp. Đây là ước lượng từ snapshot đã đóng băng, không phải báo giá live hay forecast mới phát trước phiên ở thời điểm đang mở web.
+
+### Mô phỏng tuần/tháng và P10–P90 làm thế nào?
+
+**Đường điểm:** bước 1 dùng 21 Close thật đến origin. Sau đó append Close vừa dự báo, tính lại 6 feature từ chuỗi mới và gọi lại **cùng weights Ridge**; tiếp tục đến ngày đích. Từ bước 2, một phần đầu vào là giá dự báo, nên sai số có thể tích lũy. Không giả lập Open/High/Low/Volume tương lai, không train thêm model tuần/tháng.
+
+**Cách cộng bias:** API mặc định `first_step` chỉ cộng bias60 ở bước 1; dashboard cho chọn cả `every_step` — cách cũ cộng cùng bias ở mọi bước. Cách thứ hai có thể làm đường giảm/tăng rõ hơn vì hiệu chỉnh tích lũy; độ dốc lớn hơn không đồng nghĩa chính xác hơn. Hai chế độ phải được ghi rõ khi so sánh. Các backtest h=5/h=22 đã lưu chủ yếu kiểm tra chế độ `first_step` trên model lịch sử; không tự xác nhận mọi khung lịch/bundle hiện tại.
+
+**Vùng kịch bản:** từ sai số lịch sử đã có nhãn, trừ trung bình của pool sai số để căn tâm; lấy mẫu lại theo khối 5 quan sát, rồi cộng nhiễu vào từng bước trên 512 đường riêng. Tại mỗi ngày, sắp xếp 512 mức giá: **P10** là phân vị 10%, **P90** là phân vị 90%. Khoảng giữa chứa khoảng 80% **giá mô phỏng ở ngày đó**, không bảo đảm 80% giá thật tương lai hoặc 80% toàn bộ đường thật nằm trong vùng. Đây không phải “độ chính xác 80%”. Hiện hệ số band giữ 1×.
+
+`/predict` một phiên dùng phân vị residual lịch sử trực tiếp; `/forecast` dùng residual **block-bootstrap** để tạo đường nhiều bước. Không gọi mọi khoảng giá của hai endpoint là cùng một quy trình bootstrap.
+
+```mermaid
+flowchart LR
+    R[Close thật đến origin t] --> X[6 feature đã biết]
+    X --> M[Ridge đã fit và bias theo chế độ]
+    M --> P[Return và Close dự báo bước 1]
+    P --> C[Append Close dự báo vào context]
+    C --> X2[Tính lại feature và lặp đến ngày đích]
+    E[Sai số lịch sử đã có nhãn] --> B[Căn tâm và lấy mẫu theo khối]
+    P --> S[512 đường có nhiễu và context riêng]
+    B --> S
+    S --> Q[P10 và P90 tại từng bước]
+```
+
+### Đọc đúng các đường trên dashboard
+
+- **Nến/đường lịch sử:** dữ liệu thật đến cuối snapshot **29/10/2026**. Nến xanh/đỏ mô tả Open/High/Low/Close thật, không phải nến dự báo.
+- **Đường xám nét đứt:** mô phỏng từ snapshot tới trước khoảng ngày được chọn. Ngày đó đã qua theo lịch vẫn chưa biến đường này thành giá thật; snapshot chưa được thay.
+- **Đường xanh nét đứt trong khoảng chọn:** phần dự báo điểm của cùng quá trình đệ quy; màu đổi theo khoảng hiển thị, không phải một model khác.
+- **Hai biên P10/P90 và vùng tô:** phạm vi kịch bản bootstrap, không phải hai model dự báo độc lập; hover để xem nhãn/giá trị biên.
+- **Hình thoi vàng:** giá dự báo điểm ở ngày đích. Chart riêng bên dưới mới lấy bổ sung giá quan sát từ Vietcap để đối chiếu; dữ liệu này không tự thay weights hoặc snapshot mô phỏng.
+
+**Câu nói khi demo:** “Nhóm huấn luyện thật trên các cặp dữ liệu và nhãn lịch sử. Ridge dự đoán lợi suất phiên kế tiếp rồi quy ra giá đóng cửa. Với tuần/tháng, nhóm lặp cùng model trên giá đã dự báo và mô phỏng thêm sai số để tạo vùng P10–P90. Vì vậy, h=1 là mục tiêu đã train; nhiều bước là kịch bản cần đánh giá riêng, còn giá quan sát bổ sung là dữ liệu thật để đối chiếu.”
+
+## Đối chứng Prophet với model hiện tại
+
+**Prophet** là mô hình dự báo chuỗi thời gian với thành phần xu hướng, mùa vụ và biến hồi quy bổ sung; không phải CNN/LSTM. Thư viện nhận bảng `ds` (ngày), `y` (đại lượng cần học), gọi `fit()` rồi `predict()`. Tham khảo [Quick start chính thức](https://meta.github.io/prophet/docs/quick_start.html) và [quy tắc dùng regressor](https://meta.github.io/prophet/docs/seasonality,_holiday_effects,_and_regressors.html).
+
+Trong lượt này, **`ds = ngày origin t`, `y = log(Close_next / Close_t)`**, cùng mục tiêu h=1 của Ridge; không đưa trực tiếp Close vào Prophet để dự báo mức giá dài hạn. Hai nhánh:
+
+- **Prophet_calendar:** học từ lịch sử nhãn return và ngày origin; không nhận 6 feature Ridge.
+- **Prophet_returns6:** thêm đúng 6 feature lợi suất đã biết sau đóng cửa origin. Scaler regressor do Prophet fit trên Train. Khi chạy đệ quy, feature tương lai được tính từ Close đã dự báo, không lấy OHLCV tương lai thật.
+
+Giữ cửa sổ train **3 năm**, cùng các cutoff và **993 cặp Validation 2022–2025**. Mỗi nhánh thử 4 cấu hình: changepoint prior 0,01/0,05 × không có/có mùa vụ năm Fourier bậc 3; giữ mùa vụ tuần bậc 3, không mùa vụ ngày hoặc danh sách ngày lễ. Cả hai chọn **prior 0,05, không mùa vụ năm** theo mean RMSE bằng trọng số từng năm. Đếm đủ **32 fit Validation + 2 fit train ≤2025 để chấm 2026 + 2 candidate tới 29/10/2026 = 36 fit**; Ridge dùng lại artifact đã kiểm tra hash, không fit mới.
+
+| Model | Mean RMSE Validation 2022–2025 ↓ | RMSE h=1 năm 2026 ↓ | Hit 2026 ↑ | Balanced 2026 ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge thô | **0,01707812** | 0,02011907 | 50,76% | 54,20% |
+| Ridge+bias60 | Không dùng hiệu chỉnh để chọn cấu hình | 0,02011163 | **60,91%** | 56,62% |
+| Prophet_calendar thô | 0,01722927 | 0,01985860 | **60,91%** | **57,61%** |
+| Prophet_returns6 thô | 0,01738485 | **0,01978407** | 57,36% | 54,02% |
+| Zero Return | 0,01709511 | 0,02011574 | N/A | N/A |
+
+Năm 2026 có **202 cặp**, Hit/Balanced tính trên **197 nhãn khác 0**; model lịch sử đều chỉ fit nhãn ≤31/12/2025. Prophet_returns6 giảm RMSE khoảng **1,63%** và MAE giá **1,27%** so Ridge+bias60 trong đoạn này, nhưng mean Validation lại **cao hơn Ridge 1,80%**. Không dùng điểm 2026 đã xem để đổi quy tắc chọn; CI chênh MSE năm 2026 vẫn chứa 0. Thử thêm bias60 cho Prophet không giúp bằng bản thô ở RMSE; không mặc định hiệu chỉnh tốt cho mọi model.
+
+Đã so cả **h=5/h=22 trên cùng 121 origin**, tách raw/first_step/every_step; Prophet có ưu điểm sai số ở chế độ raw/first_step nhưng xu hướng đoán giảm gần hết khiến Balanced chỉ 50%. **Giữ Ridge phục vụ; Prophet là challenger nghiên cứu, chưa deploy.** Chi tiết từng fold, mọi chế độ bias và giới hạn nằm ở [TRAINING_HISTORY.md](TRAINING_HISTORY.md#17a-đợt-9-prophet-đối-chứng-với-ridge--25112026).
+
+![Đối chứng Prophet và Ridge](reports/prophet_comparison/20261125T095057251991Z/comparison.png)
+
+**Tái chạy offline** (tạo một study mới và 36 fit mới, không thay model API):
+
+```powershell
+.\venv\Scripts\python.exe -m pip install prophet==1.5.0 cmdstanpy==1.3.2
+.\venv\Scripts\python.exe -B -m src.models.prophet_comparison
+```
+
+Prophet chỉ thêm vào `requirements.txt` nghiên cứu; `requirements-local.txt` cho API/dashboard giữ nguyên. Giao thức ở `configs/prophet_comparison_v1.json`; [report](reports/prophet_comparison/20261125T095057251991Z/) có protocol, dữ liệu/model/source snapshot, dự báo từng ngày, metric, CI và kiểm chứng. Native uncertainty của Prophet bị tắt trong phép so này; **chưa so chất lượng band Prophet với P10–P90 Ridge**.
+
+## Train lại Ridge, LSTM và Prophet trên cùng giao thức
+
+Đợt **25/11/2026** dùng cùng snapshot Vietcap, nhãn next-session return, cửa sổ 3 năm và ngày đích. Ridge giữ alpha100; Prophet dùng returns6 đã chọn ở đợt trước. **LSTM được train mới**, nhận chuỗi 20/30 phiên × 6 feature; không dùng lại artifact LSTM/Yahoo tham chiếu cũ. Ba seed cố định 42/123/2026, chọn cấu hình bằng dự báo trung bình seed trên Val 2022–2025.
+
+**Chống nhìn trước khi chọn epoch:** lấy 20% cuối bên trong mỗi Train làm inner validation; pilot chọn epoch, rồi khởi tạo lại để refit toàn bộ Train. Năm đem ra chấm không dùng dừng sớm. Cấu hình được chọn là **LSTM16, lookback20, Dropout0,3, Dense8, 1.617 tham số**. Tổng 72 fit gồm **6 Ridge + 6 Prophet + 30 pilot LSTM + 30 full refit LSTM**.
+
+| Model | Mean RMSE Val 2022–2025 ↓ | RMSE h=1 năm 2026 ↓ | Hit 2026 ↑ | Balanced 2026 ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge raw | **0,01707812** | 0,02011907 | 50,76% | 54,20% |
+| **Ridge+bias60 đang giữ** | Không dùng bias để chọn cấu hình | 0,02011163 | **60,91%** | **56,62%** |
+| LSTM trung bình 3 seed | 0,01710129 | 0,02020475 | 51,78% | 56,44% |
+| Prophet returns6 raw | 0,01738485 | **0,01978407** | 57,36% | 54,02% |
+| Zero Return | 0,01709511 | 0,02011574 | N/A | N/A |
+
+Chấm 2026 trên **202 cặp / 197 nhãn khác 0**, weights lịch sử fit nhãn ≤2025; năm này đã xem, không phải holdout mới hoặc điểm của bundle tháng 10. LSTM có mean Val cao hơn Ridge chỉ **0,136%**, RMSE 2026 cao hơn Ridge+bias **0,46%**; CI chênh MSE chứa 0 nên không kết luận Ridge luôn tốt hơn LSTM. Prophet tốt hơn về sai số ở 2026 nhưng kém hơn trên Val. Đã chấm thêm h5/h22 và cả bias first_step/every_step: LSTM raw tốt hơn Ridge raw ở nhiều bước, nhưng h22 vẫn kém Zero Return. Chưa có cơ sở thay bản phục vụ chỉ từ đoạn đã xem.
+
+**Giữ Ridge cho API; giữ LSTM/Prophet làm challenger nghiên cứu.** “LSTM thường được dùng cho chuỗi thời gian” là lý do thử mô hình, không phải bằng chứng nó luôn dự báo cổ phiếu tốt hơn. Chi tiết từng năm, từng seed, hiệu chỉnh bias, learning curves và giới hạn đầu vào nằm ở [TRAINING_HISTORY, mục 17b](TRAINING_HISTORY.md#17b-đợt-10-train-lại-ridge-lstm-và-prophet-trên-cùng-giao-thức--25112026).
+
+![Đối chứng mới Ridge, LSTM và Prophet](reports/joint_model_comparison/20261125T103911825555Z/comparison.png)
+
+Chạy lại offline: `.\venv\Scripts\python.exe -B -m src.models.joint_model_comparison`; config `configs/joint_model_comparison_v1.json`. [Report](reports/joint_model_comparison/20261125T103911825555Z/) giữ protocol trước fit, source/input/weights ZIP, forecast, metric, seed và kiểm chứng. **166 test đạt; model API và dữ liệu cũ giữ nguyên.**
 
 ## Nguồn dataset
 
@@ -224,7 +353,7 @@ Dashboard **FPT Forecast Studio** có 4 mục: tổng quan OHLCV, dự báo, đ�
 
 **Tổng quan/phân tích:** chọn khung 1 tháng / 3 tháng / 6 tháng / 1 năm / 3 năm / toàn bộ, đồ thị nến hoặc Close, bật/tắt SMA20/50/200 và Bollinger20. Có khối lượng, RSI14, MACD12–26/Signal9, gap/thân nến, ATR14, drawdown, phân bố return và heatmap tháng; công thức/cỡ mẫu được chú thích. Chỉ báo tính trên toàn bộ lịch sử rồi mới thu khung để không mất warm-up. Có công tắc ẩn phân tích chi tiết và tải bảng chỉ báo. Đây là phân tích mô tả snapshot, không thêm feature hoặc train lại Ridge, không gán tỷ lệ phiên tăng thành accuracy và không dùng Bollinger thay band dự báo.
 
-Trang dự báo chọn **hôm nay, ngày mai, 1 tuần hoặc 1 tháng**. Model vẫn chỉ được train cho h=1. Từ bước thứ hai, API cập nhật 6 feature từ chính Close dự báo và chạy Ridge tiếp: đây là **mô phỏng recursive chưa kiểm định riêng**, không phải model tháng đã train. Ngày chỉ bỏ cuối tuần, chưa trừ nghỉ lễ HOSE. Chọn hôm nay/ngày mai rơi cuối tuần sẽ dời sang ngày làm việc dự kiến kế tiếp; tuần/tháng lấy các weekday trong khung lịch. Giới hạn 23 bước từ origin, từ chối khi snapshot quá cũ.
+Trang dự báo chọn **hôm nay, ngày mai, 1 tuần hoặc 1 tháng**. Model vẫn chỉ được train cho h=1. Từ bước thứ hai, API cập nhật 6 feature từ chính Close dự báo và chạy Ridge tiếp: đây là **dự báo đệ quy / kịch bản mô phỏng nhiều bước**, không phải model tháng đã train. Đã có backtest h=5/h=22 trên model lịch sử, nhưng chưa kiểm chứng forward cho bundle đang phục vụ và mọi khung lịch. Ngày chỉ bỏ cuối tuần, chưa trừ nghỉ lễ HOSE. Chọn hôm nay/ngày mai rơi cuối tuần sẽ dời sang ngày làm việc dự kiến kế tiếp; tuần/tháng lấy các weekday trong khung lịch. Giới hạn 23 bước từ origin, từ chối khi snapshot quá cũ.
 
 Vùng P10–P90 là residual block-bootstrap mô tả (512 đường, block5, seed cố định). Bản `recursive-ridge6-v4` giữ bias ở bước 1, từ bước 2 dùng Ridge thô; center residual như v3 và bổ sung cấu hình độ rộng cho h5/h22. **Hệ số active hiện là1×**: calibration cố định/rolling đã thử nhưng chưa đạt điều kiện để nới band. Không thay dự báo điểm hoặc bảo đảm coverage80%. Đã backtest chính hàm forecast trên121origin lịch sử, tách62origin đến sau để chấm calibration: Ridge+bias coverage h5=74,19%, h22=67,74%; chưa hơn baseline về RMSE. Xem [TRAINING_HISTORY.md](TRAINING_HISTORY.md), gồm cả thử nghiệm5/21 cũ và5/22 mới, khác cohort nên không so trực tiếp. Đây không phải điểm của bundle đang phục vụ;5/22quan sát cũng khác tuần/tháng theo lịch. Zero Return không được gắn vùng sai số của Ridge. Bấm “hôm nay” không chứng minh forecast phát trước phiên. Chi tiết và tiêu chí chốt1–2model: [ARCHITECTURE.md, mục Forecast Studio](ARCHITECTURE.md#forecast-studio).
 
@@ -273,6 +402,8 @@ Stock_Prediction_Project/
 │   ├── models/
 │   │   ├── local_demo.py             Đóng gói/nạp bundle Ridge đang phục vụ
 │   │   ├── forecast_path.py          Inference recursive và residual bootstrap
+│   │   ├── prophet_comparison.py     Train/so Prophet offline; không chọn model của API
+│   │   ├── joint_model_comparison.py Đối chứng Ridge/LSTM/Prophet; epoch LSTM chọn trong Train
 │   │   └── ...                       Training, evaluation, nghiên cứu và dựng báo cáo
 │   ├── api/main.py                   FastAPI; nạp LocalRidgeService, trả JSON
 │   └── app/
@@ -298,15 +429,29 @@ Stock_Prediction_Project/
 │   ├── training_history/             Timeline, metric tổng hợp và ghi chú nghiên cứu
 │   ├── verification/                 Bằng chứng kiểm tra artifact, API/UI và portability
 │   ├── maintenance/                  Nhật ký dọn dẹp và archive hỗ trợ cũ
+│   ├── prophet_comparison/           Đối chứng Prophet/Ridge: protocol, metric và weights ZIP
+│   ├── joint_model_comparison/       Đối chứng ba family, độ ổn định seed và learning curves
 │   └── ...                           Evidence theo study: protocol, metric, forecast,
 │                                     biểu đồ, input/source snapshot và quyết định
 ├── docs/assets/                      Ảnh flow và biểu đồ dùng trong ba tài liệu gốc
+├── docs/report/                      Báo cáo LaTeX, PDF và các bản Word
+├── docs/presentation/                PPTX tổng quan/demo và ảnh xem trước
+├── 3124410287_3124410239_3124410217_3124410054.zip
+│                                     Bộ nộp đã duyệt; snapshot source riêng, xem bên dưới
 ├── examples/predict_latest.json      Ví dụ input JSON cho API hiện tại
 ├── tests/                            Kiểm tra dữ liệu, thời gian, model và API
 └── venv/                             Môi trường Python local; gitignored
 ```
 
 **Phân biệt ba nhóm:** `src/models/` là **code**, `models/` là **artifact đã train/đóng gói**, còn `reports/` là **kết quả và bằng chứng nghiên cứu**. Dữ liệu phục vụ demo nằm trong bundle `models/local_demo/.../raw.csv`; các CSV ở `data/` chủ yếu phục vụ pipeline/reference nghiên cứu. Team chạy demo chỉ cần môi trường local, code API/UI, bundle serving và những báo cáo mà dashboard đọc; tái lập training cần thêm dữ liệu/config/artifact của đúng study.
+
+## Báo cáo, slide và bộ nộp đã duyệt
+
+- [Báo cáo Word dùng trong bộ nộp](docs/report/bao_cao_fpt_forecasting_word.docx); bản Word lưu thêm ở [bao_cao_fpt_forecasting.docx](docs/report/bao_cao_fpt_forecasting.docx).
+- [PowerPoint tổng quan và demo — 16 slide](docs/presentation/FPT_Stock_Forecasting_Tong_quan_va_Demo.pptx), kèm [ảnh xem trước](docs/presentation/FPT_Slides_Xem_truoc.png).
+- [ZIP nộp bài](3124410287_3124410239_3124410217_3124410054.zip): **30.718.474 byte (30,72 MB)**, gồm Word, PPTX và thư mục `FPT_Stock_Forecasting/` ngay ở cấp gốc.
+
+Source bên trong ZIP được lấy từ GitHub `main` tại commit [`408e0cac7d2d3a60e7a7aecab3bea2396a832e8c`](https://github.com/PhucTruong11/FPT_Stock_Forecasting/commit/408e0cac7d2d3a60e7a7aecab3bea2396a832e8c) theo yêu cầu đóng gói trước đó; chưa chứa hai study Prophet/LSTM bổ sung của working tree. Đây là bộ nộp đã duyệt, không tự cập nhật theo mỗi lần push. SHA-256 ZIP: `493ed96395da6cf627f2a2081bc4c92daf3cc866076229a2e8d25ab4e61c9605`. Thư mục giải nén cùng tên được giữ local và bỏ qua bởi Git để tránh lồng thêm bản sao toàn bộ dự án.
 
 ## Notebook nghiên cứu tại máy local
 

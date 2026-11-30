@@ -1,0 +1,16 @@
+{
+  "serving_action": "retain_existing_Ridge_bundle",
+  "prophet_role": "research_challenger_only",
+  "reason": "Ridge raw has lower equal-year validation RMSE; Prophet has favorable inspected-2026 point errors but mixed direction and no independent confirmation",
+  "validation_mean_rmse": {
+    "Ridge": 0.017078120062863127,
+    "Prophet_calendar": 0.0172292697575556,
+    "Prophet_returns6": 0.0173848538241006,
+    "Zero-Return": 0.017095108594747225
+  },
+  "diagnostic_2026_raw_returns6_vs_Ridge_bias_rmse_reduction_pct": 1.62872549894999,
+  "automatic_promotion": false,
+  "fresh_holdout": false,
+  "interval_quality_compared": false,
+  "serving_version": "ridge6_20261029"
+}

@@ -1,0 +1,6 @@
+{
+  "selected_lstm": "lb20_u16",
+  "frozen_before_2026_prediction_utc": "2026-11-25T10:43:37.141944+00:00",
+  "rule": "lowest equal-year mean h1 RMSE of the 3-seed mean prediction on 2022-2025; exact ties follow candidate order",
+  "automatic_promotion": false
+}

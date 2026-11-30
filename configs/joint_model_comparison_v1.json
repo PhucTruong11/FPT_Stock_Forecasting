@@ -1,0 +1,43 @@
+{
+  "schema": "fpt-joint-ridge-lstm-prophet-v1",
+  "training_window_years": 3,
+  "validation_years": [2022, 2023, 2024, 2025],
+  "diagnostic_cutoff": "2025-12-31",
+  "asof_cutoff": "2026-10-29",
+  "ridge_alpha": 100.0,
+  "prophet": {
+    "seed": 20261125,
+    "growth": "linear", "weekly_seasonality": 3,
+    "yearly_seasonality": false, "daily_seasonality": false,
+    "n_changepoints": 10, "changepoint_range": 0.8,
+    "changepoint_prior_scale": 0.05, "seasonality_prior_scale": 1.0,
+    "uncertainty_samples": 0, "regressor_prior_scale": 0.1
+  },
+  "lstm": {
+    "seeds": [42, 123, 2026],
+    "candidates": [
+      {"id": "lb20_u16", "lookback": 20, "units": 16, "dropout": 0.3},
+      {"id": "lb30_u32", "lookback": 30, "units": 32, "dropout": 0.2}
+    ],
+    "dense_units": 8, "kernel_l2": 0.0001,
+    "learning_rate": 0.001, "clipnorm": 1.0,
+    "loss": "huber", "epochs_maximum": 50,
+    "batch_size": 32, "early_stopping_patience": 7,
+    "inner_validation_fraction": 0.2,
+    "selection": "lowest equal-year mean h1 RMSE of the 3-seed mean prediction on 2022-2025; exact ties follow candidate order",
+    "epoch_rule": "early-stop on last 20% inside each Train cutoff only; fresh refit on all Train for best epoch count; outer-year labels never control epochs"
+  },
+  "bias": {"window": 60, "minimum_matured": 20},
+  "interval": {"window": 60, "minimum_matured": 60, "quantiles": [0.1, 0.9]},
+  "multistep_horizons": [5, 22],
+  "bias_policies": ["raw", "first_step", "every_step"],
+  "paired_ci": {"block_origins": 22, "resamples": 2000, "seed": 20261125},
+  "maximum_fit_calls": 72,
+  "expected_fit_calls": {"Ridge": 6, "Prophet_returns6": 6, "LSTM_inner_pilot": 30, "LSTM_full_refit": 30},
+  "automatic_promotion": false,
+  "selection_on_2026": false,
+  "evaluation_snapshot": "reports/evaluation_2026/20261030T014012158951Z",
+  "control_study": "reports/final_window_comparison/20261101T014607720130Z",
+  "prior_prophet_study": "reports/prophet_comparison/20261125T095057251991Z",
+  "role": "bounded rerun of three model families on already-inspected history; no new holdout or serving-model promotion"
+}

@@ -1,0 +1,33 @@
+{
+  "schema": "fpt-prophet-return-comparison-v1",
+  "seed": 20261125,
+  "training_window_years": 3,
+  "validation_years": [2022, 2023, 2024, 2025],
+  "variants": ["Prophet_calendar", "Prophet_returns6"],
+  "grid": [
+    {"id": "cp001_y0", "changepoint_prior_scale": 0.01, "yearly_seasonality": false},
+    {"id": "cp001_y3", "changepoint_prior_scale": 0.01, "yearly_seasonality": 3},
+    {"id": "cp005_y0", "changepoint_prior_scale": 0.05, "yearly_seasonality": false},
+    {"id": "cp005_y3", "changepoint_prior_scale": 0.05, "yearly_seasonality": 3}
+  ],
+  "fixed": {
+    "growth": "linear", "weekly_seasonality": 3, "daily_seasonality": false,
+    "n_changepoints": 10, "changepoint_range": 0.8,
+    "seasonality_prior_scale": 1.0, "uncertainty_samples": 0
+  },
+  "regressor_prior_scale": 0.1,
+  "selection": "per variant, lowest equal-year mean raw h1 RMSE on 2022-2025 only; exact ties follow grid order",
+  "diagnostic_cutoff": "2025-12-31",
+  "asof_candidate_cutoff": "2026-10-29",
+  "multistep_horizons": [5, 22],
+  "bias_policies": ["raw", "first_step", "every_step"],
+  "bias": {"window": 60, "minimum_matured": 20},
+  "interval": {"window": 60, "minimum_matured": 60, "quantiles": [0.1, 0.9]},
+  "paired_ci": {"block_origins": 20, "resamples": 2000},
+  "model_fits_maximum": 36,
+  "automatic_promotion": false,
+  "selection_on_2026": false,
+  "evaluation_snapshot": "reports/evaluation_2026/20261030T014012158951Z",
+  "ridge_control_study": "reports/final_window_comparison/20261101T014607720130Z",
+  "role": "lecturer-requested bounded retrospective research; dates and outcomes have been inspected; not a new holdout"
+}

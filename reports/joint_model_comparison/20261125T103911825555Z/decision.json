@@ -1,0 +1,19 @@
+{
+  "serving_action": "retain_existing_Ridge_bundle",
+  "challengers": [
+    "LSTM_lb20_u16_equal_3seed_mean",
+    "Prophet_returns6_cp005_y0"
+  ],
+  "reason": "Ridge raw has lowest validation mean RMSE; LSTM does not improve h1 error of existing Ridge+bias; Prophet has lower inspected-2026 errors but worse validation and no independent confirmation",
+  "validation_mean_rmse": {
+    "Ridge": 0.017078120062863127,
+    "LSTM": 0.0171012859371194,
+    "Prophet_returns6": 0.0173848538241006,
+    "Zero-Return": 0.017095108594747225
+  },
+  "lstm_validation_rmse_increase_vs_Ridge_pct": 0.13564651244399872,
+  "lstm_2026_rmse_increase_vs_Ridge_bias_pct": 0.46304367006175795,
+  "fresh_holdout": false,
+  "automatic_promotion": false,
+  "serving_weights_sha256": "3f048d815cc36e507bfdea97b3d4a65a3d69c601a92af4e2a4a9ee4f9e75e916"
+}
