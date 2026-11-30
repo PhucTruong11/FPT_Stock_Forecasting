@@ -1,6 +1,6 @@
 # Nhật ký training và bằng chứng chọn model FPT
 
-**Biên tập ngày 24/11/2026 · dữ liệu nghiên cứu dừng ở 29/10/2026.** Tài liệu này tóm tắt các thử nghiệm đã có; lượt biên tập không train lại, tải data hoặc thay model. CSV, protocol, prediction và artifact trong các liên kết là bằng chứng gốc.
+**Cập nhật ngày 25/11/2026 · dữ liệu nghiên cứu dừng ở 29/10/2026.** Sau đợt 9 (36 fit Prophet), bổ sung đợt 10: train lại Ridge/LSTM/Prophet với 72 lời gọi fit, gồm cả pilot chọn epoch và full refit LSTM. Không tải thêm giá hoặc thay model API. CSV, protocol, prediction và artifact trong các liên kết là bằng chứng gốc.
 
 **Cấu hình đang giữ:** `StandardScaler → Ridge(alpha=100)`, 6 feature lợi suất, cửa sổ train 3 năm. Demo mặc định dùng `Ridge+bias60`; giữ Ridge thô và Zero Return để đối chứng. **Lý do và số liệu chốt model nằm ở mục 18.**
 
@@ -17,7 +17,7 @@
 
 Chỉ so trực tiếp các hàng **trong cùng một bảng có cùng ngày đích và nhãn**. Các study khác nguồn, giai đoạn hoặc cohort không tạo thành một đường “accuracy tăng dần”. Năm 2026 đã được xem nhiều lần: đây là nghiên cứu hồi cứu, chưa phải một holdout mới hay kiểm chứng dự báo phát trước sự kiện.
 
-## 1. Tổng quan 8 đợt training chính
+## 1. Tổng quan 8 đợt ban đầu và các đối chứng bổ sung
 
 “8 đợt” là 8 nhóm câu hỏi nghiên cứu, **không phải chỉ 8 lần gọi fit**. Một đợt có nhiều model/cấu hình; số candidate, điều kiện chấm và fit mới là các đơn vị khác nhau.
 
@@ -31,6 +31,8 @@ Chỉ so trực tiếp các hàng **trong cùng một bảng có cùng ngày đ�
 | **6 · 30/10** | Phân loại tăng/giảm và selective: **20 base + 10 calibrator** | Mean-fold Balanced: Ridge_shared **53,36%**, Logistic raw **51,83%**, XGB raw **49,82%**. Hai classifier sau sigmoid đều đoán giảm 202/202 ở 2026, Balanced **50%** | Chưa đưa nhánh phân loại/chưa đủ tín hiệu vào bản phục vụ chính. |
 | **7 · 30/10** | Gap/Body A/B: **20 fit B mới**, đối chiếu **20 artifact A tái dùng** | Ridge_recent mean RMSE **0,0162190 → 0,0162930**; riêng 2026 **0,0201191 → 0,0204083**, Hit **50,76% → 44,67%** | Giữ A: 6 feature lợi suất. Tách Gap/Body chưa cải thiện ổn định. |
 | **8 · 01/11** | So 3 năm/5 năm/toàn bộ từ 2018: **18 điều kiện, 16 fit mới, 2 tái dùng** | 993 cặp Validation 2022–2025: mean RMSE **0,01707812 / 0,01709506 / 0,01710787** | Giữ 3 năm theo quy tắc Validation đã khóa. Chênh lệch nhỏ, CI chứa 0; không đổi bundle đang chạy. |
+| **9 · 25/11** | Prophet calendar/returns6: **36 fit mới**, 4 cấu hình/nhánh; cùng snapshot/cutoff/ngày với Ridge | Mean Validation Ridge **0,01707812**, Prophet calendar **0,01722927**, returns6 **0,01738485**. Đối chứng 2026 returns6 raw **0,01978407** RMSE, tốt hơn Ridge+bias **1,63%** | Giữ Ridge theo Validation; Prophet là challenger có điểm mạnh ở 2026, chưa đủ bằng chứng thay bộ phục vụ. |
+| **10 · 25/11** | Train mới cả Ridge/LSTM/Prophet trên Vietcap; **72 fit** = 6 Ridge + 6 Prophet + 30 pilot LSTM + 30 full refit LSTM | Mean Validation Ridge **0,01707812**, LSTM **0,01710129**, Prophet returns6 **0,01738485**. LSTM h=1 năm 2026 **0,02020475** RMSE, Hit **51,78%** | Giữ Ridge cho API; LSTM chưa vượt Ridge+bias về h=1 trong lượt này, dù có điểm mạnh ở nhiều bước raw. Lưu đủ seed và learning curves, không thay model hoặc commit. |
 
 Đợt 3 audit snapshot giai đoạn 2018–2025, không phải kiểm tra toàn bộ dữ liệu đến tháng 10/2026. Đợt 4 gộp hai study; kết quả tinh chỉnh theo fold không có nghĩa `alpha=100` thắng mọi giai đoạn. Bảng trên ghi một vài kết quả đại diện; không cộng tất cả quy mô thành số fit độc lập.
 
@@ -223,6 +225,199 @@ Khác nguồn/cutoff/feature giữa bundle và tham chiếu; đây là quan sát
 
 Sau khi tham khảo, đã gỡ phần thử khỏi UI/API theo yêu cầu. Artifact nghiên cứu và bảng so sánh lịch sử vẫn giữ. [Bộ tham chiếu](models/experiments/20261025T124951351761Z/manifest.json) · [metric v2 đã tái lập](reports/training_history/metrics_over_runs.csv).
 
+## 17a. Đợt 9: Prophet đối chứng với Ridge — 25/11/2026
+
+**Câu hỏi:** Prophet có tốt hơn Ridge6 đang dùng không, khi giữ cùng bài toán, nguồn FPT và giao thức thời gian? Đây là yêu cầu nghiên cứu mới sau 8 đợt ban đầu; không ghi đè kết quả cũ hoặc tự thay model.
+
+### Mô hình và giao thức đã khóa trước fit
+
+Prophet mô tả `y` bằng xu hướng, mùa vụ và tùy chọn biến hồi quy. Trong thử nghiệm này, **`ds` là ngày origin, `y` là return log phiên kế tiếp**; không phải fit mức Close rồi so sai số mức giá với sai số return của Ridge. Prophet dùng Stan để ước lượng MAP; Ridge dùng pipeline scikit-learn đã lưu. Xem [Quick start chính thức](https://meta.github.io/prophet/docs/quick_start.html) và [regressor](https://meta.github.io/prophet/docs/seasonality,_holiday_effects,_and_regressors.html).
+
+- **Prophet_calendar:** chỉ ngày origin và lịch sử nhãn return; không nhận 6 feature Ridge.
+- **Prophet_returns6:** thêm đúng 6 feature return của Ridge, biết sau đóng cửa origin. Chuẩn hóa regressor được fit trên Train; không dùng Open/High/Low/Volume hoặc giá thật ở tương lai.
+- **Cùng snapshot Vietcap đến 29/10/2026**, SHA đã kiểm tra; cùng cửa sổ 3 năm, label cutoff và cohort với đợt 8. Không lấy thêm dữ liệu sau snapshot để train hoặc chọn cấu hình.
+- **4 cấu hình/nhánh:** changepoint prior `0.01/0.05` × yearly `False/3`; giữ weekly bậc 3, không daily/holiday, 10 changepoint, seasonality prior 1, regressor prior 0,1. Đây là lưới nhỏ đã định trước; không mở rộng sau khi xem 2026.
+- **32 fit Validation:** 2 nhánh × 4 cấu hình × 4 năm 2022–2025. Chọn riêng mỗi nhánh bằng mean h=1 RMSE raw theo năm; cả hai chọn `cp005_y0` — prior 0,05, không mùa vụ năm. Selection được lưu trước khi tạo forecast Prophet 2026.
+- **2 fit train ≤31/12/2025:** dùng chấm 2026. **2 fit tới 29/10/2026:** candidate nghiên cứu, không đưa vào điểm backtest 2026. Tổng **36 fit FPT mới**, **0 fit Ridge mới**. Kiểm tra cài đặt trên dữ liệu giả không tính vào 36 fit.
+- **2026 là đối chứng hồi cứu đã xem**, không phải holdout mới. Val 2022–2025 cũng đã được dùng trong các nghiên cứu trước; kết quả có tính thích nghi, không phải thử nghiệm xác nhận độc lập.
+
+### A. Chọn cấu hình trên cùng 993 cặp Validation
+
+Mỗi năm fit bằng nhãn tới cuối năm trước, chấm các ngày năm sau; **248/248/249/248 cặp**, mean là trung bình bốn năm bằng trọng số. Ví dụ fold 2025 có 747 mẫu train, origin từ 2022 đến cuối 2024; không đưa nhãn 2025 vào fit. Bảng dùng hai cấu hình Prophet đã chọn, không trộn mọi candidate thành một model.
+
+| Validation | Ridge raw | Prophet calendar raw | Prophet returns6 raw | Zero Return |
+| --- | ---: | ---: | ---: | ---: |
+| 2022 | 0,02104458 | 0,02101941 | **0,02094349** | 0,02106447 |
+| 2023 | 0,01239677 | 0,01265614 | 0,01296685 | **0,01237560** |
+| 2024 | **0,01521566** | 0,01522536 | 0,01522505 | 0,01540231 |
+| 2025 | 0,01965547 | 0,02001617 | 0,02040403 | **0,01953806** |
+| **Mean RMSE ↓** | **0,01707812** | 0,01722927 | 0,01738485 | 0,01709511 |
+
+**Đọc kết quả:** Ridge có mean thấp nhất trong bảng; calendar cao hơn **0,89%**, returns6 cao hơn **1,80%**. Prophet không thua mọi năm: tốt hơn Ridge năm 2022, nhưng kém cả ba năm còn lại. Train Mean (không đưa vào bảng để gọn) có mean **0,01708643**. CI mô tả chênh MSE Prophet−Ridge: calendar **[−0,000000144; +0,000010]** chứa 0; returns6 **[+0,00000410; +0,000016]** nghiêng về Ridge trong Val này. Không diễn giải thành bảo đảm thắng tương lai.
+
+### B. Chấm h=1 năm 2026 trên đúng cùng ngày đích
+
+**202 cặp**, origin 05/01–28/10, target **06/01–29/10/2026**; Hit/Balanced trên **197 nhãn khác 0**. Weights lịch sử của cả Ridge/Prophet chỉ fit nhãn ≤31/12/2025, cùng 747 mẫu. Khi chấm một bước, mỗi dự báo neo lại vào **Close thật của origin đó**, không phải một đường đệ quy từ tháng 1.
+
+| Model | RMSE log return ↓ | MAE giá VND ↓ | Hit ↑ | Balanced ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge raw | 0,02011907 | 1.080,94 | 50,76% | 54,20% |
+| **Ridge+bias60 — phương án đang giữ** | 0,02011163 | 1.064,12 | **60,91%** | 56,62% |
+| Prophet_calendar raw | 0,01985860 | 1.060,72 | **60,91%** | **57,61%** |
+| Prophet_calendar+bias60 | 0,02010534 | 1.070,16 | 52,28% | 47,77% |
+| Prophet_returns6 raw | **0,01978407** | **1.050,63** | 57,36% | 54,02% |
+| Prophet_returns6+bias60 | 0,02004172 | 1.060,59 | 55,84% | 51,95% |
+| Zero Return | 0,02011574 | 1.081,70 | N/A | N/A |
+| Train Mean | 0,02023819 | 1.094,53 | 40,61% | 50,00% |
+
+**Prophet có điểm mạnh thật trong đoạn này:** returns6 raw giảm RMSE **1,63%**, MAE giá **1,27%** so Ridge+bias60; calendar raw có Hit bằng Ridge+bias và Balanced cao hơn khoảng 0,99 điểm %. Tuy vậy returns6 raw có Hit/Balanced thấp hơn Ridge+bias, và cả hai Prophet kém Ridge về mean Validation. Không kết luận “Prophet không dùng được”, cũng không chọn lại chỉ vì năm 2026 thuận lợi.
+
+**Bias không tốt cho mọi model:** thử cùng quy tắc tối đa 60 sai số, tối thiểu 20 nhãn đã chín; chỉ dùng các forecast trước có target ≤origin hiện tại. Hai Prophet raw tốt hơn chính bản +bias về RMSE h=1; calendar+bias còn Balanced dưới 50%. Vì vậy không sao chép mặc định bias60 của Ridge sang Prophet.
+
+**Độ chắc chắn:** mọi CI chênh MSE Prophet−Ridge năm 2026 đều chứa 0. Ví dụ returns6 raw so Ridge raw: **[−0,00002633; +0,000002]**; returns6+bias so Ridge+bias: **[−0,00001177; +0,000006]**. Đây là block-bootstrap mô tả, khối 20 origin, 2.000 lần lấy mẫu; có chọn cấu hình trên lịch sử đã xem, không phải bằng chứng thống kê độc lập cho hiệu năng live.
+
+### C. Đối chứng đệ quy h=5 và h=22
+
+**Cùng 121 origin 06/04–29/09/2026**, giữ weights train ≤2025. Mỗi origin khởi đầu bằng 21 Close thật đã có; về sau chỉ dùng Close mô phỏng để tính feature. Chỉ lịch **ngày quan sát** tương lai được dùng để ghép nhãn lịch sử, không đưa giá thật tương lai vào predictor. Chấm cumulative return từ origin đến target, khác h=1. Các origin chồng lấp nên 121 không phải 121 mẫu độc lập. `h=22` là 22 quan sát giao dịch, không đồng nhất một tháng lịch.
+
+| Model / cách cộng bias | RMSE h=5 ↓ | RMSE h=22 ↓ |
+| --- | ---: | ---: |
+| Ridge raw | 0,04066729 | 0,08574680 |
+| Ridge first_step | 0,04056349 | 0,08507933 |
+| Ridge every_step — cách cũ của UI | 0,04281251 | 0,10019942 |
+| Prophet calendar raw | 0,03993713 | **0,07168325** |
+| Prophet calendar first_step | 0,04031379 | 0,07251090 |
+| Prophet calendar every_step | 0,04300468 | 0,10074741 |
+| Prophet returns6 raw | **0,03969265** | 0,07170778 |
+| Prophet returns6 first_step | 0,04006332 | 0,07254476 |
+| Prophet returns6 every_step | 0,04284816 | 0,10077112 |
+| Zero Return | 0,03999874 | 0,07685135 |
+| Train Mean | 0,04069473 | 0,08551471 |
+
+**Kết luận nhiều bước:** raw Prophet có RMSE tốt hơn Ridge/baseline trong cohort này; thêm bias từng bước làm cả hai family kém rõ ở h=22. Calendar/returns6 raw và first_step đoán giảm toàn bộ ở các horizon này: Hit **59,48% tại h=5 (116 nhãn khác 0)**, **65% tại h=22 (120 nhãn khác 0)** nhưng **Balanced 50%**. Vì vậy không dùng Hit cao để tuyên bố đã học tốt cả tăng và giảm. Các CI chênh MSE nhiều bước vẫn chứa 0; chưa chọn model/bias chính sách mới từ đoạn đã xem. UI/API giữ nguyên trong lượt nghiên cứu này.
+
+Phép so này **chỉ kiểm tra đường điểm**: `uncertainty_samples=0`, không so band native Prophet với residual bootstrap Ridge hoặc khẳng định coverage. Ridge raw/first_step h=1/h=5/h=22 đã được tính lại từ artifact và khớp forecast cũ, nhằm kiểm tra rằng đối chứng không đổi cách tính của Ridge.
+
+### D. Candidate, kiểm chứng và quyết định
+
+Hai candidate train tới **29/10/2026** có 746 mẫu, lưu JSON trong `models/research/prophet_20261125T095057251991Z/` và [ZIP weights](reports/prophet_comparison/20261125T095057251991Z/weights_snapshot.zip). Ước lượng raw tại snapshot: calendar **52.446 VND**, returns6 **52.479 VND**; Ridge+bias hiện tại **52.471 VND**. Đây là các ước lượng as-of được tạo sau sự kiện, **không gán điểm accuracy hoặc xem là forward forecast**. Candidate Prophet không được gắn bias từ residual in-sample và không nạp vào API.
+
+**Giữ Ridge cho demo theo tiêu chí Validation; giữ Prophet làm challenger nghiên cứu.** Cần một giao thức và các nhãn mới chưa xem, dự báo ghi trước target, rồi so độ ổn định trước khi quyết định thay model. Nếu nghiên cứu Prophet tiếp, cần tách câu hỏi dự báo trực tiếp mức giá khỏi bài toán return đang so; không mở rộng cấu hình để tìm số đẹp trên 2026.
+
+![Đối chứng Prophet/Ridge theo năm và horizon](reports/prophet_comparison/20261125T095057251991Z/comparison.png)
+
+**Bằng chứng:** [protocol trước fit](reports/prophet_comparison/20261125T095057251991Z/protocol.json) · [lưới Validation](reports/prophet_comparison/20261125T095057251991Z/validation_trials.csv) · [cấu hình đã khóa](reports/prophet_comparison/20261125T095057251991Z/selection.json) · [metric](reports/prophet_comparison/20261125T095057251991Z/metrics.csv) · [dự báo từng ngày](reports/prophet_comparison/20261125T095057251991Z/predictions.csv.gz) · [CI](reports/prophet_comparison/20261125T095057251991Z/paired_loss_ci.csv) · [manifest 36 fit](reports/prophet_comparison/20261125T095057251991Z/manifest.json) · [kiểm chứng](reports/prophet_comparison/20261125T095057251991Z/verification.json).
+
+Kiểm chứng: JSON lưu/nạp lại của cả 36 fit cho kết quả khớp; dữ liệu/model/report cũ và output của bundle serving giữ nguyên. Toàn bộ **160 unit/regression test đạt**, gồm 4 test mới về cutoff nhãn, chọn cấu hình chỉ bằng Validation, feature đệ quy và quy tắc bias. Mã chạy `src/models/prophet_comparison.py`, config `configs/prophet_comparison_v1.json`; dependencies Prophet chỉ thuộc môi trường nghiên cứu. [Quyết định có số liệu](reports/prophet_comparison/20261125T095057251991Z/decision.json). Không commit hoặc push trong lượt này.
+
+## 17b. Đợt 10: train lại Ridge, LSTM và Prophet trên cùng giao thức — 25/11/2026
+
+**Mục tiêu:** kiểm tra lại đề xuất dùng LSTM bằng một đối chứng mới trên cùng nguồn FPT. LSTM lần này được train mới trên Vietcap; không lấy artifact LSTM/Yahoo cũ để gắn vào bảng. Ridge và Prophet cũng fit lại. Tên thuật toán phổ biến không phải tiêu chí chốt model; quyết định phải dựa trên cùng nhãn, thời gian và baseline.
+
+### A. Khóa cấu hình và tách Train/Validation đúng thời gian
+
+| Thành phần | Cấu hình / vai trò trong đợt này |
+| --- | --- |
+| Dữ liệu, nhãn | Snapshot Vietcap tới 29/10/2026, có hash; `y_t = log(Close_next / Close_t)`, cùng 6 định nghĩa feature lợi suất |
+| Ridge | `StandardScaler → Ridge(alpha=100)` như cấu hình hiện giữ; nhận vector 6 feature ở origin |
+| Prophet | `Prophet_returns6`, prior changepoint 0,05, weekly bậc 3, không yearly/daily; cấu hình đã chọn ở đợt 9, không mở rộng lưới |
+| LSTM nhỏ | Chuỗi **20 phiên × 6 feature**, LSTM16 → Dropout0,3 → Dense8 ReLU → Dense1; **1.617 tham số** |
+| LSTM đối chứng | Chuỗi **30 phiên × 6 feature**, LSTM32 → Dropout0,2 → Dense8 ReLU → Dense1; **5.265 tham số** |
+| Huấn luyện LSTM | TensorFlow/Keras CPU; Adam0,001, clipnorm1, Huber trên target đã chuẩn hóa, L2 kernel0,0001, batch32, không shuffle, tối đa 50 epoch |
+| Seed và dự báo chính | Cố định **42/123/2026**; lấy trung bình **log return** của 3 seed. Giữ cả kết quả từng seed, không chọn seed tốt nhất sau khi xem 2026 |
+| Cửa sổ, cutoff | Cùng cửa sổ 3 năm; chỉ fit hàng có nhãn ≤cutoff. Val 2022–2025: train tới cuối năm trước, cùng **248/248/249/248 = 993 cặp** |
+| Chọn kiến trúc LSTM | Mean RMSE theo năm của **dự báo trung bình 3 seed** thấp nhất trên Val 2022–2025; khóa trước khi tạo forecast 2026 |
+
+**Cách chọn epoch để tránh nhìn trước:** trong mỗi tập Train 3 năm, giữ 20% hàng cuối làm *inner validation*, pilot chỉ fit phần trước đó; bỏ hàng có nhãn vượt mốc inner Train. Fit scaler feature/target chỉ trên inner Train. EarlyStopping patience7 chọn số epoch, sau đó khởi tạo lại cùng seed, fit scaler lại trên **toàn bộ Train 3 năm** và huấn luyện đúng số epoch vừa chọn. Không dùng nhãn năm đem ra chấm để dừng sớm.
+
+Ví dụ khi chấm 2026: toàn bộ Train có 747 mẫu, nhãn ≤31/12/2025. Ba seed chọn **23/12/18 epoch** bằng đoạn inner validation vẫn thuộc dữ liệu tới 2025, rồi refit cả 747 mẫu. Nhãn 2026 chỉ dùng tính metric và hiệu chỉnh bias theo thời gian sau đó. Tài liệu chính thức: [LSTM](https://keras.io/api/layers/recurrent_layers/lstm/), [EarlyStopping](https://keras.io/api/callbacks/early_stopping/), [tái lập theo seed](https://keras.io/examples/keras_recipes/reproducibility_recipes/).
+
+**Đếm fit:** Val có 24 cặp pilot/refit LSTM = 48 fit; chẩn đoán 2026 thêm 3 cặp = 6 fit; candidate tới 29/10 thêm 3 cặp = 6 fit. Cộng 6 Ridge + 6 Prophet = **72 lời gọi fit thật**. Trong đó có **42 model fit trên full Train** và 30 pilot trên inner Train; không gọi tất cả 72 là 72 model ứng viên độc lập. Smoke test dữ liệu giả không tính vào số fit FPT.
+
+### B. Kết quả Validation để chọn cấu hình
+
+| Validation | Ridge raw | LSTM trung bình 3 seed | Prophet returns6 raw | Zero Return |
+| --- | ---: | ---: | ---: | ---: |
+| 2022 | 0,02104458 | 0,02100012 | **0,02094349** | 0,02106447 |
+| 2023 | 0,01239677 | 0,01246169 | 0,01296685 | **0,01237560** |
+| 2024 | **0,01521566** | 0,01528320 | 0,01522505 | 0,01540231 |
+| 2025 | 0,01965547 | 0,01966013 | 0,02040403 | **0,01953806** |
+| **Mean RMSE ↓** | **0,01707812** | 0,01710129 | 0,01738485 | 0,01709511 |
+
+LSTM20/16 được chọn với mean **0,01710129**, so LSTM30/32 **0,01711597**. LSTM được chọn tốt hơn Ridge ở 2022, nhưng kém ba năm còn lại; mean cao hơn Ridge chỉ **0,136%**. Chênh lệch nhỏ: CI mô tả chênh MSE LSTM−Ridge **[−0,000002739; +0,000003581]** chứa 0. Không kết luận Ridge luôn tốt hơn LSTM, cũng không gọi LSTM đã thắng chỉ vì một năm tốt hơn. Zero Return và Train Mean (**0,01708643**) vẫn là đối thủ rất sát.
+
+### C. Kết quả h=1 năm 2026 — cùng 202 cặp / 197 nhãn khác 0
+
+Model lịch sử của cả ba family chỉ fit nhãn ≤31/12/2025. Target **06/01–29/10/2026**; mỗi dự báo neo vào Close thật tại origin của chính nó. Các hàng +bias dùng tối đa 60 sai số dự báo trước đã có nhãn, tối thiểu 20 nhãn; không dùng residual fit toàn tập để làm đẹp điểm.
+
+| Model | RMSE log return ↓ | MAE giá VND ↓ | Hit ↑ | Balanced ↑ |
+| --- | ---: | ---: | ---: | ---: |
+| Ridge raw | 0,02011907 | 1.080,94 | 50,76% | 54,20% |
+| **Ridge+bias60 — phương án đang giữ** | 0,02011163 | 1.064,12 | **60,91%** | **56,62%** |
+| LSTM trung bình 3 seed | 0,02020475 | 1.082,54 | 51,78% | 56,44% |
+| LSTM+bias60 | 0,02022728 | 1.070,01 | 55,84% | 52,35% |
+| Prophet returns6 raw | **0,01978407** | **1.050,63** | 57,36% | 54,02% |
+| Prophet returns6+bias60 | 0,02004172 | 1.060,59 | 55,84% | 51,95% |
+| Zero Return | 0,02011574 | 1.081,70 | N/A | N/A |
+| Train Mean | 0,02023819 | 1.094,53 | 40,61% | 50,00% |
+
+**Ý nghĩa:** LSTM raw có RMSE cao hơn Ridge+bias khoảng **0,46%**; Balanced gần Ridge+bias nhưng Hit thấp hơn. Prophet raw tốt nhất RMSE/MAE trong cohort này; Ridge+bias tốt nhất Hit/Balanced trong các hàng phương án chính bên trên. Thêm bias cho LSTM làm RMSE kém hơn bản raw, dù MAE giá giảm; vì vậy phải đọc nhiều cột, không chỉ tìm một chỉ số cao nhất. Baseline luôn giảm đã có Hit **117/197 = 59,39%**, Balanced50%; Hit cao một mình chưa chứng minh có lợi thế.
+
+| LSTM riêng từng seed | RMSE 2026 ↓ | Hit ↑ | Balanced ↑ |
+| --- | ---: | ---: | ---: |
+| Seed42 | 0,02038597 | 52,79% | 57,49% |
+| Seed123 | 0,02016372 | 49,24% | 51,93% |
+| Seed2026 | 0,02016744 | 46,70% | 50,98% |
+
+Không lấy riêng seed42 vì Balanced cao hơn Ridge+bias; seed này lại có RMSE kém nhất trong ba seed. Chính sách lấy trung bình seed đã khóa trước 2026. Tất cả CI chênh MSE của LSTM/Prophet so Ridge tại 2026 trong study này đều chứa 0; CI dùng block22, 2.000 lần lấy mẫu, có tính mô tả trên lịch sử đã xem và không bao phủ đầy đủ bất định do quá trình phát triển model.
+
+### D. Đệ quy h=5 và h=22 — cùng 121 origin
+
+Khởi đầu từ giá thật tại từng origin **06/04–29/09/2026**, rồi chỉ append Close dự báo. Ridge/Prophet tính lại 6 feature; LSTM dựng lại cả chuỗi 20 vector feature từ context đã mô phỏng. Chỉ dùng ngày quan sát tương lai để ghép target lịch sử, không đưa giá thật tương lai vào predictor. Có 116/120 nhãn khác 0 cho h5/h22; các origin chồng lấp không độc lập.
+
+| Model / chính sách bias | RMSE h=5 ↓ | RMSE h=22 ↓ |
+| --- | ---: | ---: |
+| Ridge raw | 0,04066729 | 0,08574680 |
+| Ridge first_step | 0,04056349 | 0,08507933 |
+| Ridge every_step | 0,04281251 | 0,10019942 |
+| LSTM raw | 0,03995382 | 0,08102438 |
+| LSTM first_step | 0,04002024 | 0,08099923 |
+| LSTM every_step | 0,04314290 | 0,10661619 |
+| Prophet returns6 raw | **0,03969265** | **0,07170778** |
+| Prophet returns6 first_step | 0,04006332 | 0,07254476 |
+| Prophet returns6 every_step | 0,04284816 | 0,10077112 |
+| Zero Return | 0,03999874 | 0,07685135 |
+
+LSTM raw/first_step có RMSE tốt hơn Ridge cùng chế độ ở nhiều bước; nhưng h22 vẫn kém Zero Return. H5 raw LSTM chỉ tốt hơn Zero Return rất ít. Prophet raw có sai số tốt hơn, nhưng đoán giảm toàn bộ nên Balanced50%; LSTM raw h22 Balanced **42,95%**. Cộng bias mọi bước làm h22 kém đi ở cả ba family. Không dùng độ dốc đường dự báo làm tiêu chí chính xác. Các CI nhiều bước vẫn chứa 0. Chỉ chấm **đường điểm**, không so coverage/P10–P90 của LSTM/Prophet và không đổi UI hoặc chính sách band trong lượt này.
+
+### E. Quyết định, bằng chứng và giới hạn
+
+**Giữ Ridge+bias60 cho API; giữ LSTM và Prophet làm model nghiên cứu.** LSTM có kết quả cạnh tranh, đặc biệt so Ridge ở nhiều bước raw, nhưng chưa có lợi thế h=1/Validation đủ để thay bản hiện tại. Prophet là challenger về sai số ở đoạn 2026; kết quả kém hơn trên Val và CI rộng chưa hỗ trợ thay model. Đây là kết luận cho **các cấu hình đã thử**, không phải khẳng định LSTM không phù hợp với mọi bài toán cổ phiếu.
+
+So sánh này giữ cùng nguồn, nhãn và cutoff nhưng **không phải phép tách riêng thuật toán**: LSTM có thêm chuỗi 20/30 vector, cách regularization/loss khác Ridge và có ensemble 3 seed. Chỉ có một mã FPT, số mẫu ngày ít, lịch sử đã xem nhiều lần; chưa đối chiếu toàn bộ giá điều chỉnh theo point-in-time. Muốn xác nhận cải thiện cần forecast được ghi trước target trên dữ liệu mới, không tiếp tục chọn bằng 2026.
+
+Các candidate tới **29/10/2026** lưu riêng; Ridge fit mới có SHA-256 **khớp đúng weights serving hiện tại**. Tất cả file dữ liệu/model/evidence cũ và output API giữ nguyên. Kiểm tra độc lập đủ 72 fit: cutoff nhãn, các ngày inner validation, mean scaler đúng trên Train, hash artifact và chuỗi feature đệ quy khớp builder. Toàn bộ **166 test đạt**; không commit/push.
+
+![Đối chứng mới Ridge, LSTM và Prophet](reports/joint_model_comparison/20261125T103911825555Z/comparison.png)
+
+![Chọn epoch LSTM bên trong Train, không dùng nhãn 2026](reports/joint_model_comparison/20261125T103911825555Z/lstm_inner_learning_curves.png)
+
+Loss trong hình thứ hai là Huber trên target chuẩn hóa, gồm regularization; không phải RMSE return ở bảng hay phần trăm accuracy. Đường dọc đánh dấu epoch được chọn cho từng seed; sau đó model được khởi tạo lại để fit toàn bộ Train.
+
+**Tái lập:** `python -B -m src.models.joint_model_comparison`, config `configs/joint_model_comparison_v1.json`; mỗi lần chạy tạo study mới và 72 fit. [Protocol trước fit](reports/joint_model_comparison/20261125T103911825555Z/protocol.json) · [selection](reports/joint_model_comparison/20261125T103911825555Z/selection.json) · [Val summary](reports/joint_model_comparison/20261125T103911825555Z/validation_summary.csv) · [metrics](reports/joint_model_comparison/20261125T103911825555Z/metrics.csv) · [forecast từng ngày](reports/joint_model_comparison/20261125T103911825555Z/predictions.csv.gz) · [seed](reports/joint_model_comparison/20261125T103911825555Z/seed_stability_2026.csv) · [CI](reports/joint_model_comparison/20261125T103911825555Z/paired_loss_ci.csv) · [manifest](reports/joint_model_comparison/20261125T103911825555Z/manifest.json) · [ZIP weights](reports/joint_model_comparison/20261125T103911825555Z/weights_snapshot.zip) · [kiểm chứng](reports/joint_model_comparison/20261125T103911825555Z/verification.json) · [quyết định](reports/joint_model_comparison/20261125T103911825555Z/decision.json).
+
+### F. Ghi chú sau đối chứng: vì sao thử LSTM nhưng vẫn giữ Ridge?
+
+**Đây là phần phân tích bổ sung ngày 25/11/2026, 0 fit mới.** Hai đợt thực nghiệm đã được ghi riêng ở mục 17a (Prophet, 36 fit) và 17b (train lại ba family, 72 fit gồm pilot/refit). Phần giải thích này không tạo thêm một đợt training hoặc thay kết quả đã lưu.
+
+- **Vì sao LSTM là lựa chọn hợp lý để thử:** LSTM xử lý chuỗi theo thứ tự, duy trì trạng thái bộ nhớ và có thể học quan hệ phi tuyến. Nó đã được nghiên cứu cho dự báo tài chính; chẳng hạn Fischer–Krauss dùng dữ liệu các cổ phiếu S&P 500 giai đoạn 1992–2015. Quy mô và mục tiêu của nghiên cứu đó khác bài toán một mã FPT của nhóm. [LSTM trong Keras](https://keras.io/api/layers/recurrent_layers/lstm/) · [Nghiên cứu Fischer–Krauss](https://www.sciencedirect.com/science/article/pii/S0377221717310652).
+- **Ridge vẫn sử dụng thông tin thời gian:** Ridge không có trạng thái bộ nhớ như LSTM, nhưng 6 feature của nhóm đã chứa return trễ và return cộng dồn 5/20 phiên. LSTM nhận cả chuỗi vector, còn Ridge nhận lịch sử đã biểu diễn qua feature. Ridge là hồi quy có phạt L2; không có căn cứ từ thử nghiệm này để khẳng định Ridge ít được sử dụng trong thực tế. [Tài liệu Ridge](https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Ridge.html).
+- **Một cách giải thích có thể có cho kết quả FPT:** tập Train khi chấm 2026 chỉ có 747 mẫu; Ridge học 6 hệ số hồi quy và intercept, còn LSTM nhỏ có 1.617 tham số. Các cửa sổ LSTM chồng lấp nên số mẫu không tương đương số quan sát độc lập. Đây là giả thuyết về vai trò của lượng dữ liệu và độ phức tạp; chưa có phép thử tách riêng để chứng minh ít dữ liệu là nguyên nhân LSTM chưa vượt Ridge.
+- **Cần phân biệt dự báo mức giá và dự báo biến động:** nếu hôm nay giá 50.000 VND, ngày mai thật là 50.100 VND, baseline giữ nguyên giá đã chỉ sai 100 VND nhưng chưa nhận biết được phiên tăng. Một đường dự báo bám sát giá cần được đối chiếu với baseline. Nhóm hiện train return phiên kế tiếp rồi quy ra giá, nên không so trực tiếp metric với ví dụ LSTM khác mục tiêu, nguồn hoặc ngày đích.
+- **Lý do chốt theo số liệu:** Ridge raw có mean Validation thấp nhất; LSTM chỉ kém 0,136% và CI chênh MSE chứa 0, nên không tuyên bố Ridge luôn hơn LSTM. Trong 2026, Prophet returns6 raw tốt nhất RMSE/MAE, Ridge+bias60 tốt nhất Hit/Balanced trong các phương án chính. LSTM raw có lợi thế so Ridge raw ở một số phép chấm nhiều bước nhưng chưa vượt h=1 của bản đang giữ. Độ phổ biến, độ phức tạp hoặc đường dự báo dốc hơn đều không thay thế được các đối chứng này.
+
+**Cách trình bày với giảng viên:** “Nhóm đã thử LSTM vì đây là kiến trúc phù hợp để học chuỗi thời gian. Nhóm train mới trên cùng dữ liệu FPT, thử hai cấu hình với ba seed và chọn epoch bằng validation bên trong Train. Kết quả LSTM cạnh tranh nhưng chưa cải thiện đủ rõ so Ridge đang giữ; Prophet có sai số tốt hơn ở đoạn 2026 nhưng kém hơn trên Validation. Vì vậy nhóm giữ Ridge cho demo, lưu LSTM và Prophet để đối chứng, đồng thời không kết luận thuật toán nào luôn tốt nhất.”
+
 ## 18. Chốt model: chọn gì, dựa vào đâu, vì sao và như thế nào?
 
 ### Cấu hình cuối và phạm vi sử dụng
@@ -235,7 +430,7 @@ Sau khi tham khảo, đã gỡ phần thử khỏi UI/API theo yêu cầu. Artif
 | Pipeline / tham số | **StandardScaler → Ridge(alpha=100)** |
 | Cửa sổ train | **3 năm**; candidate cùng cutoff có **746 mẫu có nhãn** |
 | Hiệu chỉnh demo | **Ridge+bias60** từ sai số đã có nhãn; calibration đóng băng trong bundle |
-| Đối chứng giữ lại | Ridge không bias; Zero Return; XGBoost/LSTM và 5y/all2018 giữ để nghiên cứu |
+| Đối chứng giữ lại | Ridge không bias; Zero Return; XGBoost/LSTM/Prophet và 5y/all2018 giữ để nghiên cứu |
 | Phục vụ | Bundle `models/local_demo/ridge6_20261029/`; API/UI suy luận, không train trong request |
 | Nhiều bước | Lặp model h=1; công bố riêng bias_mode, band và giới hạn; không phải model direct tuần/tháng |
 
@@ -309,6 +504,10 @@ Giữ cùng nguồn Vietcap, 6 feature, `StandardScaler → Ridge(alpha=100)` v�
 **Lời trình bày ngắn:** “Nhóm dùng bảng đối chứng để xem cả sai số giá, khả năng đoán hướng và baseline. Ridge cập nhật kèm bias có kết quả cạnh tranh trong các phương án đã thử, nên nhóm chọn cấu hình gọn để phục vụ demo. Riêng cửa sổ train, nhóm so 3 năm, 5 năm và toàn bộ lịch sử trên cùng các năm Validation 2022–2025. Cửa sổ 3 năm có Mean RMSE thấp nhất, thắng 3/4 năm và khớp bộ weights đang dùng nên nhóm giữ nguyên. Chênh lệch còn nhỏ, vì vậy nhóm tiếp tục cần dự báo và nhãn mới để kiểm tra chất lượng tương lai.”
 
 ### Cách nhóm đi từ thực nghiệm đến bộ phục vụ
+
+**Cập nhật sau Prophet 25/11:** giữ nguyên hai bảng đối chứng ban đầu ở trên. Bổ sung mục 17a: Ridge raw vẫn có mean Validation **0,01707812**, thấp hơn Prophet calendar **0,01722927** và returns6 **0,01738485**. Prophet có RMSE tốt hơn ở 2026, nhất là nhiều bước raw, nhưng các CI 2026 chứa 0 và hướng nhiều bước thiên một lớp. Do đó Prophet được giữ làm challenger, không tự thay `ridge6_20261029`; kết luận này không phủ nhận ưu điểm sai số của Prophet trong cohort đã chấm.
+
+**Cập nhật sau train lại ba family 25/11:** mục 17b đã fit mới cả Ridge/LSTM/Prophet, cùng Vietcap và cutoff; LSTM chọn epoch trong Train, thử 2 cấu hình × 3 seed. Mean Validation LSTM **0,01710129**, so Ridge **0,01707812**; LSTM h=1 năm 2026 RMSE **0,02020475**, so Ridge+bias **0,02011163**. Chênh lệch nhỏ và CI chứa 0; không chọn LSTM chỉ vì phổ biến, cũng không kết luận thuật toán LSTM kém nói chung. Giữ bản demo và lưu cả hai challenger để nghiên cứu, không dùng đoạn 2026 đã xem làm tiêu chí đổi model.
 
 1. **Chuẩn bị dữ liệu và nhãn:** kiểm tra OHLCV, loại/cách ly quan sát không hợp lệ; feature chỉ dùng thông tin đến origin, nhãn là `log(Close_next / Close_t)`.
 2. **Khóa giao thức theo thời gian:** Train học tham số, Validation chọn cấu hình; scaler fit trên Train, không để nhãn vượt cutoff. Các nghiên cứu sau dùng walk-forward; lịch sử đã xem không còn là holdout mới.
