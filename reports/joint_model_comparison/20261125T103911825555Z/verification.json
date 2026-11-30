@@ -1,0 +1,21 @@
+{
+  "completed_fit_calls": 72,
+  "existing_protected_files_unchanged": true,
+  "serving_predictions_unchanged": true,
+  "label_cohorts_aligned": true,
+  "new_Ridge_matches_old_h1_h5_h22": true,
+  "new_Prophet_matches_previous_run": true,
+  "lstm_epochs_do_not_use_outer_year_labels": true,
+  "full_refit_models_reload_verified": true,
+  "selection_frozen_before_2026": true,
+  "full_test_suite": {
+    "command": "python -B -m unittest discover -s tests",
+    "tests": 166,
+    "result": "OK"
+  },
+  "all_72_fit_artifact_hashes_and_cutoffs_independently_checked": true,
+  "all_lstm_scaler_means_match_actual_train_rows": true,
+  "all_inner_stopping_dates_inside_train_cutoff": true,
+  "lstm_recursive_feature_sequences_match_builder_at_8_observed_contexts": true,
+  "source_hashes_match_current_code": true
+}
