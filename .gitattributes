@@ -9,6 +9,8 @@
 *.keras binary
 *.pkl binary
 *.gz binary
+*.docx binary
+*.pptx binary
 
 # Preserve exact bytes for new frozen artifacts: their manifests use SHA256.
 models/local_demo/** -text
@@ -23,3 +25,6 @@ reports/forward_shadow/** -text
 reports/maintenance/** -text
 reports/verification/forecast_studio_20261030/** -text
 reports/verification/local_ridge_demo/** -text
+# Frozen Windows reports retain CRLF; still check actual trailing spaces.
+reports/prophet_comparison/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+reports/joint_model_comparison/** -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

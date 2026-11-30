@@ -1,0 +1,18 @@
+{
+  "existing_protected_files_unchanged": true,
+  "serving_predictions_unchanged": true,
+  "json_roundtrip_all_fits": true,
+  "historical_ridge_h1_and_h5_h22_reproduced": true,
+  "selection_frozen_before_2026": true,
+  "new_prophet_fits": 36,
+  "new_ridge_fits": 0,
+  "scored_rows": 9243,
+  "prophet_package": "1.5.0",
+  "full_test_suite": {
+    "command": "python -B -m unittest discover -s tests",
+    "tests": 160,
+    "result": "OK"
+  },
+  "artifact_hashes_and_label_cutoffs_independently_rechecked": true,
+  "existing_protected_files_unchanged_after_tests": true
+}

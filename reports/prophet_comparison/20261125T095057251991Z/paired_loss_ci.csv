@@ -1,0 +1,19 @@
+phase,horizon,model,control,mean_year_mse_delta,descriptive_ci95_low,descriptive_ci95_high,block_origins,resamples,meaning
+validation,1,Prophet_calendar,Ridge,5.011002959499841e-06,-1.4427762957193205e-07,1.0414902477799296e-05,20,2000,negative favors Prophet; adaptive retrospective evidence only
+validation,1,Prophet_returns6,Ridge,1.0121842120161551e-05,4.095209689806295e-06,1.6023027293754105e-05,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,1,Prophet_calendar,Ridge,-1.0413052060457086e-05,-2.271005488086571e-05,4.134758804684297e-06,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,1,Prophet_calendar+bias60,Ridge+bias60,-2.527670008914302e-07,-1.15452751681016e-05,1.029893322329342e-05,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,1,Prophet_returns6,Ridge,-1.3367734194336858e-05,-2.6329454245345113e-05,1.631118421347148e-06,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,1,Prophet_returns6+bias60,Ridge+bias60,-2.807186021779957e-06,-1.176585930370135e-05,5.731811978224689e-06,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,5,Prophet_calendar/raw,Ridge/raw,-5.885403556866931e-05,-0.00031003806148223163,0.00020160273637882649,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,5,Prophet_calendar/first_step,Ridge/first_step,-2.0195076693202687e-05,-0.00022950335703354825,0.00019739253519081374,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,5,Prophet_calendar/every_step,Ridge/every_step,1.6490909690547283e-05,-4.2870830860144785e-05,7.699087531577501e-05,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,5,Prophet_returns6/raw,Ridge/raw,-7.832157568087656e-05,-0.0003206983127581658,0.00017928189797116235,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,5,Prophet_returns6/first_step,Ridge/first_step,-4.032669847021412e-05,-0.0002412669912077752,0.0001696142108130765,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,5,Prophet_returns6/every_step,Ridge/every_step,3.0534761022107693e-06,-3.3880929871447136e-05,4.093736696386784e-05,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,22,Prophet_calendar/raw,Ridge/raw,-0.002214024942729957,-0.006770242870742087,0.0021133548278030236,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,22,Prophet_calendar/first_step,Ridge/first_step,-0.001980661781679933,-0.006376802278348249,0.0021354735960543063,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,22,Prophet_calendar/every_step,Ridge/every_step,0.00011011794730907399,-0.00048142509771830004,0.0006659429694807795,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,22,Prophet_returns6/raw,Ridge/raw,-0.002210508336198098,-0.00684371479092838,0.0022014420604631038,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,22,Prophet_returns6/first_step,Ridge/first_step,-0.0019757494349261708,-0.006457734165048611,0.0022490534907759815,20,2000,negative favors Prophet; adaptive retrospective evidence only
+diagnostic_2026,22,Prophet_returns6/every_step,Ridge/every_step,0.00011489469797193753,-0.00044730580851002,0.0006707565631442218,20,2000,negative favors Prophet; adaptive retrospective evidence only
