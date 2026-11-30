@@ -9,6 +9,9 @@ __pycache__/
 *$py.class
 .pytest_cache/
 .cache/
+.chart-data-*/
+# File khóa do Microsoft Office tạo khi mở tài liệu.
+~$*
 
 # Notebook nghiên cứu và bản chạy Colab chỉ giữ ở máy local.
 *.ipynb
@@ -36,3 +39,6 @@ models/research/
 
 # Ảnh legacy; biểu đồ benchmark v2 nằm trong reports/experiments/.
 reports/figures/*.png
+
+# Bản giải nén bộ nộp giữ local; ZIP hoàn chỉnh được track riêng.
+/3124410287_3124410239_3124410217_3124410054/
