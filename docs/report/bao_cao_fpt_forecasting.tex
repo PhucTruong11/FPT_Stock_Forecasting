@@ -242,7 +242,7 @@ Trong thực tế xây dựng các đồ án dự báo chứng khoán, nhiều n
     \item \textbf{Thiên kiến lựa chọn và công bố kết quả (Selection / Reporting Bias):} Chỉ giữ lại một lần chạy đạt điểm đẹp trên một đoạn thời gian ngắn và bỏ qua toàn bộ các lần thử nghiệm thất bại.
 \end{enumerate}
 
-Nhóm thực hiện đồ án trên \textbf{cổ phiếu FPT (Công ty Cổ phần FPT)} --- một mã cổ phiếu công nghệ có thanh khoản cao và lịch sử giao dịch dài trên sàn HOSE. Mục tiêu của đồ án là xây dựng quy trình dự báo chuỗi thời gian có kiểm soát rò rỉ dữ liệu, tái lập được kết quả thông qua kiểm tra mã băm SHA-256, lưu trữ đầy đủ các kết quả thử nghiệm qua \textbf{8 đợt huấn luyện chính thức} cùng các vòng kiểm định, và đóng gói thành ứng dụng hoàn chỉnh \textbf{FPT Forecast Studio}.
+Nhóm thực hiện đồ án trên \textbf{cổ phiếu FPT (Công ty Cổ phần FPT)} --- một mã cổ phiếu công nghệ có thanh khoản cao và lịch sử giao dịch dài trên sàn HOSE. Mục tiêu của đồ án là xây dựng quy trình dự báo chuỗi thời gian có kiểm soát rò rỉ dữ liệu, tái lập được kết quả thông qua kiểm tra mã băm SHA-256, lưu trữ đầy đủ các kết quả thử nghiệm qua \textbf{8 đợt huấn luyện ban đầu và 2 đợt đối chứng bổ sung Ridge/LSTM/Prophet} cùng các vòng kiểm định, và đóng gói thành ứng dụng hoàn chỉnh \textbf{FPT Forecast Studio}.
 
 \section{Phát biểu bài toán và cách tạo nhãn}
 Bài toán chính dự báo lợi suất phiên kế tiếp. Cùng dữ liệu đó, nhóm xây dựng một nhánh đối chứng dự báo chiều tăng hoặc giảm.
@@ -1232,6 +1232,148 @@ Các hệ số trên mô tả quan hệ có điều kiện trong mô hình, khô
     \item \textbf{Gọn nhẹ, minh bạch và có thể truy vết:} Luồng phục vụ không cần TensorFlow/XGBoost, lưu bộ chuẩn hóa cùng trọng số, và kiểm tra toàn vẹn bằng mã băm SHA-256. Báo cáo chưa có benchmark độ trễ để cam kết thời gian phản hồi.
 \end{enumerate}
 
+\FloatBarrier
+
+\section{Đối chứng bổ sung Ridge LSTM Prophet}
+
+\FloatBarrier
+
+\subsection{Giao thức và mục tiêu so sánh}
+
+Sau tám đợt ban đầu, nhóm bổ sung hai đối chứng ngày 25/11/2026: Prophet với Ridge, và train mới Ridge/LSTM/Prophet trên Vietcap. Báo cáo cập nhật ngày 01/12/2026 dùng kết quả đã lưu, không fit thêm hoặc thay bundle.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Quy mô hai đợt đối chứng bổ sung}
+\label{tab:joint_fits}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{4.4399999999999995cm}L{1.34cm}L{10.24cm}@{}}
+\toprule
+\textbf{Nghiên cứu ngày 25/11} & \textbf{Fit mới} & \textbf{Thiết kế} \\
+\midrule
+Đợt 9 Prophet và Ridge & 36 & 32 fit Validation + 2 chấm 2026 + 2 candidate tới 29/10; dùng lại Ridge \\
+Đợt 10 Ridge LSTM Prophet & 72 & 6 Ridge + 6 Prophet + 30 pilot LSTM + 30 refit LSTM \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Prophet biểu diễn biến mục tiêu bằng xu hướng, mùa vụ và các biến hồi quy tùy chọn. Trong cả hai study, ds là ngày origin t, còn y là log return của phiên hợp lệ kế tiếp; không fit mức giá Close rồi so trực tiếp với lỗi return của Ridge. Nhánh calendar chỉ dùng thời gian; nhánh returns6 thêm đúng sáu đặc trưng của Ridge. Lưới nhỏ của đợt 9 chọn changepoint prior 0,05 và không dùng mùa vụ năm. Đợt 10 giữ cấu hình Prophet returns6 này để đối chứng với hai họ còn lại.
+
+Giữ cùng snapshot đến 29/10/2026, nhãn h=1, cửa sổ Train ba năm, cutoff và ngày đích. Validation walk-forward gồm 993 cặp năm 2022–2025; mỗi fold chỉ fit nhãn đến cuối năm trước. Model chấm 2026 fit 747 mẫu có nhãn đến 31/12/2025. Bundle đang phục vụ refit tới 29/10/2026 có 746 mẫu và không được gán các điểm lịch sử của model train tới 2025.
+
+Ridge dùng StandardScaler và alpha=100. LSTM thử lookback 20/30 với 16/32 unit, ba seed 42/123/2026. Trong từng Train, pilot dùng 20\% cuối làm inner validation để chọn epoch; sau đó khởi tạo lại và fit toàn bộ Train. Không dùng nhãn của năm đem ra chấm để dừng sớm. Cấu hình được chọn là lookback20, LSTM16, Dropout0,3, Dense8, 1.617 tham số; kết quả chính là trung bình đều của ba seed.
+
+Các họ dùng cùng định nghĩa sáu feature, nhưng đầu vào không hoàn toàn giống nhau: Ridge và Prophet nhận vector cuối, còn LSTM nhận chuỗi 20/30 vector. Vì vậy đây là đối chứng các pipeline đã đăng ký, không phải phép cô lập riêng thuật toán. Val và năm 2026 đã được xem trong quá trình nghiên cứu; chúng không phải holdout xác nhận độc lập mới.
+
+\FloatBarrier
+
+\subsection{Kết quả Validation và dự đoán một phiên}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{RMSE Validation trên cùng bốn fold và 993 cặp}
+\label{tab:joint_val}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{2.6399999999999997cm}L{2.94cm}L{3.2399999999999998cm}L{3.6399999999999997cm}L{3.2399999999999998cm}@{}}
+\toprule
+\textbf{Năm Validation} & \textbf{Ridge raw} & \textbf{LSTM 3 seed} & \textbf{Prophet returns6} & \textbf{Zero Return} \\
+\midrule
+2022 & 0,02104458 & 0,02100012 & 0,02094349 & 0,02106447 \\
+2023 & 0,01239677 & 0,01246169 & 0,01296685 & 0,01237560 \\
+2024 & 0,01521566 & 0,01528320 & 0,01522505 & 0,01540231 \\
+2025 & 0,01965547 & 0,01966013 & 0,02040403 & 0,01953806 \\
+Mean RMSE & 0,01707812 & 0,01710129 & 0,01738485 & 0,01709511 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Mean là trung bình bốn RMSE theo năm với trọng số bằng nhau. Ridge raw có mean thấp nhất, LSTM cao hơn khoảng 0,136\%, Prophet returns6 cao hơn khoảng 1,80\%. Khoảng tin cậy mô tả chênh MSE LSTM–Ridge chứa 0, nên chênh lệch nhỏ chưa chứng minh Ridge luôn tốt hơn. Zero Return và Train Mean cũng rất sát; Mean RMSE của Train Mean là 0,01708643.
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{Đối chứng h=1 trên cùng 202 cặp năm 2026}
+\label{tab:joint_h1}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{4.4399999999999995cm}L{2.84cm}L{3.1399999999999997cm}L{2.44cm}L{2.84cm}@{}}
+\toprule
+\textbf{Mô hình} & \textbf{RMSE return} & \textbf{MAE giá VND} & \textbf{Hit \%} & \textbf{Balanced \%} \\
+\midrule
+Ridge raw & 0,02011907 & 1.080,94 & 50,76 & 54,20 \\
+Ridge+bias60 & 0,02011163 & 1.064,12 & 60,91 & 56,62 \\
+LSTM 3 seed & 0,02020475 & 1.082,54 & 51,78 & 56,44 \\
+LSTM+bias60 & 0,02022728 & 1.070,01 & 55,84 & 52,35 \\
+Prophet returns6 & 0,01978407 & 1.050,63 & 57,36 & 54,02 \\
+Prophet+bias60 & 0,02004172 & 1.060,59 & 55,84 & 51,95 \\
+Zero Return & 0,02011574 & 1.081,70 & N/A & N/A \\
+Train Mean & 0,02023819 & 1.094,53 & 40,61 & 50,00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Target từ 06/01 đến 29/10/2026. RMSE và MAE dùng đủ 202 cặp; Hit và Balanced dùng 197 nhãn return khác 0. Mỗi dự báo h=1 neo lại vào Close thật của origin tương ứng. Các bản +bias60 chỉ dùng tối đa 60 sai số dự báo trước đã có nhãn, tối thiểu 20 nhãn; không lấy residual fit toàn tập để hiệu chỉnh.
+
+Prophet returns6 raw có RMSE và MAE giá thấp nhất trong bảng, giảm RMSE khoảng 1,63\% so Ridge+bias60. Ridge+bias60 có Hit 60,91\% và Balanced 56,62\%, cao nhất trong các phương án chính của bảng này. LSTM raw có RMSE cao hơn Ridge+bias60 khoảng 0,46\%. Thêm bias cho LSTM làm RMSE tăng dù MAE giá giảm; hiệu chỉnh không tự động tốt cho mọi model.
+
+Baseline luôn giảm đã có Hit 117/197 = 59,39\% nhưng Balanced chỉ 50\%. Vì vậy Hit lớn hơn 50\% một mình chưa chứng minh có lợi thế. Các khoảng tin cậy chênh MSE năm 2026 trong study này đều chứa 0; block-bootstrap dùng khối 22 origin và 2.000 lần lấy mẫu, chỉ mang tính mô tả trên lịch sử đã xem.
+
+\FloatBarrier
+
+\subsection{Dự báo đệ quy nhiều phiên}
+
+\begin{table}[!htbp]
+\centering
+\small
+\caption{RMSE log return tích lũy trên cùng 121 origin}
+\label{tab:joint_multi}
+\renewcommand{\arraystretch}{1.15}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{4.54cm}L{4.04cm}L{3.6399999999999997cm}L{3.6399999999999997cm}@{}}
+\toprule
+\textbf{Mô hình} & \textbf{Chính sách bias} & \textbf{RMSE h=5} & \textbf{RMSE h=22} \\
+\midrule
+Ridge & Không bias & 0,04066729 & 0,08574680 \\
+Ridge & Chỉ bước 1 & 0,04056349 & 0,08507933 \\
+Ridge & Mỗi bước & 0,04281251 & 0,10019942 \\
+LSTM & Không bias & 0,03995382 & 0,08102438 \\
+LSTM & Chỉ bước 1 & 0,04002024 & 0,08099923 \\
+LSTM & Mỗi bước & 0,04314290 & 0,10661619 \\
+Prophet returns6 & Không bias & 0,03969265 & 0,07170778 \\
+Prophet returns6 & Chỉ bước 1 & 0,04006332 & 0,07254476 \\
+Prophet returns6 & Mỗi bước & 0,04284816 & 0,10077112 \\
+Zero Return & Không bias & 0,03999874 & 0,07685135 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Origin từ 06/04 đến 29/09/2026; h=5 và h=22 có cùng 121 origin, tương ứng 116/120 nhãn khác 0 khi chấm hướng. Tại mỗi origin chỉ dùng context thật đã có, sau đó append Close dự báo và tính lại feature. LSTM dựng lại chuỗi feature từ context mô phỏng. Ngày quan sát tương lai chỉ dùng ghép nhãn, không đưa giá thật tương lai vào predictor; các origin chồng lấp không độc lập.
+
+Prophet raw có lỗi nhiều bước tốt hơn Ridge raw trong cohort này, nhưng đoán giảm toàn bộ nên Balanced bằng 50\%. LSTM raw có RMSE h=22 tốt hơn Ridge raw nhưng vẫn kém Zero Return. Cộng cùng bias ở mỗi bước làm RMSE h=22 kém hơn ở cả ba họ. h=22 quan sát giao dịch khác một tháng lịch; phép so chỉ chấm đường điểm, không xác nhận coverage hoặc vùng P10–P90 của LSTM/Prophet.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\textwidth,height=.43\textheight,keepaspectratio]{22_joint_ridge_lstm_prophet.png}
+\caption{Đối chứng mới Ridge LSTM Prophet trên cùng nguồn và cutoff. Các đường năm 2026 là dự báo hồi cứu của model lịch sử; không phải kiểm chứng forward cho bundle đang phục vụ.}
+\label{fig:joint_comparison}
+\end{figure}
+
+\FloatBarrier
+
+\subsection{Quyết định và minh chứng tái lập}
+
+Giữ Ridge6 alpha100 cửa sổ ba năm kèm bias60 cho API; LSTM và Prophet là challenger nghiên cứu. Lý do là Ridge có mean Validation thấp nhất trong các pipeline đã thử, LSTM chưa cải thiện h=1 đủ rõ và Prophet có kết quả thuận lợi ở 2026 nhưng kém hơn trên Validation. Quyết định này không phủ nhận lợi thế sai số của Prophet trong cohort 2026, không kết luận Ridge luôn tốt nhất và không dùng mức độ phổ biến của LSTM để thay thế bằng chứng.
+
+Hai study lưu protocol trước fit, selection, dự báo từng ngày, metric, CI, source/input/weights snapshot và verification trong reports/prophet\_comparison/20261125T095057251991Z và reports/joint\_model\_comparison/20261125T103911825555Z. Đợt 10 kiểm tra đủ 72 fit, train-only scaling, ranh giới nhãn và reload weights; Ridge refit tới 29/10 khớp hash bundle đang giữ. Bộ kiểm thử chạy lại ngày 01/12/2026 đạt 166/166 test trên 23 tệp test.
+
+Minh chứng Colab đi kèm là run 20261025T132243824425Z của pipeline Yahoo v2, gồm 8/8 cell code có output, bảng và hai ảnh. Kết quả Colab được tích hợp trực tiếp ở Phụ lục~\ref{app:colab_results}; notebook giữ nguyên byte và PDF code cùng output vẫn đi kèm. Đây là minh chứng một thử nghiệm đã thực thi, không phải output Colab của đợt train mới trên Vietcap ngày 25/11. Các study .py bổ sung có ảnh PNG và bảng kết quả riêng; không tạo output giả hoặc gắn lại run ID.
+
+\FloatBarrier
+
 % ==========================================
 % CHƯƠNG 5: KẾT LUẬN, HỆ THỐNG PHẦN MỀM VÀ HƯỚNG PHÁT TRIỂN
 % ==========================================
@@ -1239,7 +1381,7 @@ Các hệ số trên mô tả quan hệ có điều kiện trong mô hình, khô
 \chapter{Kết luận, hệ thống phần mềm và hướng phát triển}
 
 \section{Kết luận chung và Quyết định chọn mô hình cuối cùng}
-Tổng hợp kết quả từ \textbf{8 đợt huấn luyện chính thức} (bao gồm các điều kiện đối chứng và lượt fit trên các họ mô hình \texttt{Baselines}, \texttt{Linear}, \texttt{Ridge}, \texttt{XGBoost}, \texttt{LSTM} và \texttt{Classifier}), nhóm chốt lựa chọn mô hình cuối cùng tại Bảng~\ref{tab:ch5_final_decision}:
+Tổng hợp kết quả từ \textbf{8 đợt huấn luyện ban đầu và 2 đợt đối chứng bổ sung ngày 25/11/2026} (bao gồm các điều kiện đối chứng và lượt fit trên các họ mô hình \texttt{Baselines}, \texttt{Linear}, \texttt{Ridge}, \texttt{XGBoost}, \texttt{LSTM} và \texttt{Classifier}), nhóm chốt lựa chọn mô hình cuối cùng tại Bảng~\ref{tab:ch5_final_decision}:
 
 \begin{table}[!htbp]
 \centering
@@ -1264,6 +1406,8 @@ Tổng hợp kết quả từ \textbf{8 đợt huấn luyện chính thức} (ba
 \end{tabular}%
 }
 \end{table}
+
+\noindent\textbf{Bổ sung sau đối chứng ba họ mô hình:} LSTM16 trung bình ba seed và Prophet returns6 được giữ làm challenger nghiên cứu. Bảng~\ref{tab:joint_val}, \ref{tab:joint_h1} và \ref{tab:joint_multi} chấm cùng cutoff và ngày đích của đợt mới; giữ nguyên quyết định phục vụ Ridge, không trộn cohort 200 cặp của bảng cũ với 202 cặp của đợt bổ sung.
 
 \noindent\textbf{Cách đọc bảng:} các điểm năm 2026 đến từ bản đối chứng fit tới hết 2025 và các giao thức lịch sử tương ứng. Bundle phục vụ refit đến 29/10/2026 không có cùng trọng số với mọi bản trong bảng, và chưa có kết quả forward đủ dài để gán các điểm này cho dự báo tương lai.
 
@@ -1340,13 +1484,12 @@ Giao diện web (\nolinkurl{src/app/streamlit_app.py}) chạy tại \nolinkurl{1
     \label{fig:ch5_month_ui}
 \end{figure}
 
-\subsection{Hệ thống kiểm thử tự động toàn diện (149 Unit Tests)}
-Chất lượng mã nguồn và tính toàn vẹn khoa học được bảo vệ bởi \textbf{149 bài kiểm thử tự động} phân bổ đều trên \textbf{20 tệp kiểm thử} trong thư mục \texttt{tests/}:
+\subsection{Hệ thống kiểm thử tự động}
+Bộ kiểm thử chạy lại ngày 01/12/2026 đạt \textbf{166/166 test} trên \textbf{23 tệp test}, bằng lệnh \nolinkurl{python -B -m unittest discover -s tests}. Các số 149 test ở các vòng cũ phản ánh thời điểm kiểm chứng trước đó, không phải tổng hiện tại.
 \begin{itemize}
-    \raggedright
-    \item \textbf{Kiểm tra dữ liệu và chống rò rỉ (43 tests):} \nolinkurl{test_data_pipeline} (14), \nolinkurl{test_source_audit} (9), \nolinkurl{test_source_comparison} (8), \nolinkurl{test_inference_contract} (4), \nolinkurl{test_snapshot} (3), \nolinkurl{test_market_analysis} (5) — khóa chặt điều kiện train-only scaling, boundary purging và từ chối giá tương lai.
-    \item \textbf{Kiểm tra thực nghiệm mô hình và hồi cứu (59 tests):} \nolinkurl{test_modeling} (8), \nolinkurl{test_robustness} (6), \nolinkurl{test_window_comparison} (3), \nolinkurl{test_ridge_refinement} (6), \nolinkurl{test_evaluation_2026} (5), \nolinkurl{test_recency_bias} (9), \nolinkurl{test_direction_selective} (11), \nolinkurl{test_candle_ablation} (7), \nolinkurl{test_final_window_comparison} (4) — xác minh độ khớp tính toán và hash SHA-256.
-    \item \textbf{Kiểm tra suy luận đệ quy, API và toàn vẹn tài liệu (47 tests):} \nolinkurl{test_forecast_path} (20), \nolinkurl{test_horizon_calibration} (7), \nolinkurl{test_local_demo} (9), \texttt{test\_api} (7), \nolinkurl{test_research_notes} (4) — bảo đảm bias chỉ cộng bước 1, centering không ép tổng nhiễu về 0, HTTP API trả đúng offline và mã băm nhật ký lịch sử không bị chỉnh sửa.
+\item Kiểm tra dữ liệu, hợp đồng đầu vào và chống rò rỉ: train-only scaling, ranh giới ngày đích, snapshot và từ chối giá tương lai.
+\item Kiểm tra thực nghiệm và hồi cứu: baseline, Ridge, các study cửa sổ, nguồn dữ liệu, bias, phân loại và nến; hai tệp mới \nolinkurl{test_prophet_comparison.py} (4 test) và \nolinkurl{test_joint_model_comparison.py} (6 test) kiểm tra đầu vào nhân quả, chọn cấu hình và đệ quy.
+\item Kiểm tra suy luận, API và bằng chứng: các chính sách bias, residual bootstrap, ngày dự báo, đối chiếu giá sau snapshot, forward ledger và toàn vẹn nhật ký nghiên cứu.
 \end{itemize}
 
 \section{Giới hạn hiện tại của đồ án}
@@ -1366,6 +1509,169 @@ Từ hệ thống hiện có, nhóm đề xuất bốn hướng phát triển ti
     \item \textbf{Tích hợp biến ngoại sinh và nhận diện trạng thái thị trường:} Bổ sung lợi suất chỉ số thị trường chung (VN-Index), chỉ số biến động ngành công nghệ và mô hình Markov ẩn (HMM) phân tách trạng thái biến động thấp/cao vào tập đặc trưng đầu vào một cách nhân quả.
     \item \textbf{Tự động hóa lịch sàn HOSE và triển khai đám mây có giám sát:} Tích hợp bộ lịch giao dịch HOSE chính thức, thiết lập cảnh báo trượt dữ liệu (data drift) và đóng gói Docker để triển khai hệ thống thành dịch vụ web trực tuyến.
 \end{enumerate}
+
+\clearpage
+
+\appendix
+
+\renewcommand{\appendixname}{Phụ lục}
+
+\chapter{Minh chứng thực thi Google Colab}
+
+\label{app:colab_results}
+
+Phụ lục này trình bày trực tiếp kết quả đã lưu của một lần chạy Google Colab, gồm bảng chia tập, toàn bộ 13 candidate Validation, hai biểu đồ output, kết quả Test và đối chiếu CPU–GPU. Phần này chỉ đưa kết quả cùng cách đọc, không in mã nguồn. Notebook gốc và bản PDF code cùng output vẫn được giữ nguyên trong bộ nộp để truy vết.
+
+Run Colab là 20261025T132243824425Z, đối chiếu với CPU 20261025T124951351761Z; nguồn Yahoo Finance FPT.VN, pipeline v2, nhãn log return phiên hợp lệ kế tiếp, 16 feature và seed 42. Đây là thực nghiệm lịch sử dùng Train tới 2022, Validation 2023–2024 và Test 2025; không phải lượt Ridge/LSTM/Prophet trên Vietcap ngày 25/11/2026, và không dùng điểm này để gán accuracy cho bundle đang phục vụ.
+
+\FloatBarrier
+
+\section{Thông tin thực thi và dữ liệu}
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\small
+\captionof{table}{Phân chia dữ liệu đúng theo output Colab}
+\label{tab:colab_split}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{2.54cm}L{1.6400000000000001cm}L{3.84cm}L{3.84cm}L{3.84cm}@{}}
+\toprule
+\textbf{Tập} & \textbf{Số mẫu} & \textbf{Ngày gốc đầu} & \textbf{Ngày gốc cuối} & \textbf{Nhãn cuối} \\
+\midrule
+Train & 1.087 & 19/06/2018 & 29/12/2022 & 30/12/2022 \\
+Validation & 493 & 03/01/2023 & 30/12/2024 & 31/12/2024 \\
+Test & 248 & 02/01/2025 & 30/12/2025 & 31/12/2025 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+Notebook có đủ 8/8 cell code đã thực thi, 16 output, hai ảnh PNG và không có output loại error. Nhật ký xác nhận các LSTM lookback 10, 30 và 60 được train trên GPU; TensorFlow 2.21.0. Mỗi candidate được chấm trên cùng 493 mẫu Validation, với điều kiện lịch sử tối thiểu 60 vector feature; tập Test có 248 mẫu. Các ngày trong bảng là ngày gốc và mốc nhãn thực tế, không phải khoảng thời gian suy ra từ tỷ lệ chia ngẫu nhiên.
+
+\FloatBarrier
+
+\section{Kết quả Validation và lựa chọn cấu hình}
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\small
+\captionof{table}{Toàn bộ 13 candidate đã được chấm trên Colab}
+\label{tab:colab_validation}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{4.54cm}L{2.84cm}L{2.84cm}L{2.2399999999999998cm}L{3.2399999999999998cm}@{}}
+\toprule
+\textbf{Candidate} & \textbf{RMSE return} & \textbf{MAE return} & \textbf{Hit \%} & \textbf{Phát hướng \%} \\
+\midrule
+Zero-Return & 0,01409505 & 0,01010173 & N/A & 0,00 \\
+Return Persistence & 0,01906929 & 0,01445428 & 48,92 & 94,61 \\
+Train Mean & 0,01398137 & 0,01007616 & 54,74 & 100,00 \\
+Always Up & 0,01747023 & 0,01426113 & 54,74 & 100,00 \\
+Linear Regression/0 & 0,01405145 & 0,01010354 & 51,72 & 100,00 \\
+Ridge/0 & 0,01405126 & 0,01010334 & 51,72 & 100,00 \\
+Ridge/1 & 0,01404953 & 0,01010150 & 51,72 & 100,00 \\
+Ridge/2 & 0,01403525 & 0,01008497 & 50,65 & 100,00 \\
+XGBoost/0 & 0,01406395 & 0,01009230 & 54,53 & 100,00 \\
+XGBoost/1 & 0,01408643 & 0,01009463 & 56,90 & 100,00 \\
+LSTM/10 & 0,01405534 & 0,01001108 & 55,17 & 100,00 \\
+LSTM/30 & 0,01403266 & 0,00999731 & 54,74 & 100,00 \\
+LSTM/60 & 0,01407879 & 0,01003734 & 53,45 & 100,00 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+Các cột RMSE và MAE đo trên log return, không phải sai số giá VND. Hit tính trên 464 nhãn Validation khác 0; phát hướng là tỷ lệ dự báo có dấu khác 0 trong nhóm này. Zero Return có Hit N/A và phát hướng 0\%, không được ghi thành accuracy 50\%. Các dòng /0, /1, /2 là ID cấu hình trong lưới đã lưu; ba dòng LSTM tương ứng lookback 10, 30 và 60.
+
+Theo tiêu chí lowest validation RMSE đã khóa, model được chọn chung của lượt này là Train Mean, RMSE 0,01398137. Trong riêng họ LSTM, lookback30 có Validation RMSE thấp nhất, 0,01403266. Không chọn lại winner bằng điểm Test. Kết quả này được giữ đúng theo selection.json và output notebook, kể cả khi baseline là phương án tốt nhất trên Validation.
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\includegraphics[width=\textwidth,height=0.27\textheight,keepaspectratio]{23_colab_validation_output.png}
+\captionof{figure}{Biểu đồ Validation được trích nguyên PNG từ output notebook Colab. Đường đỏ là chuẩn Zero Return; nhãn candidate và giá trị được giữ theo run gốc.}
+\end{minipage}
+\end{center}
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\includegraphics[width=\textwidth,height=0.22\textheight,keepaspectratio]{24_colab_learning_curves_output.png}
+\captionof{figure}{Đường loss Train và Validation của ba LSTM trên Colab. Loss là Huber trên target chuẩn hóa, không phải RMSE log return trong các bảng và không phải phần trăm accuracy.}
+\end{minipage}
+\end{center}
+
+\FloatBarrier
+\section{Kết quả Test lịch sử năm 2025}
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\small
+\captionof{table}{Kết quả Test của tám model và baseline trên Colab}
+\label{tab:colab_test}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{4.04cm}L{2.6399999999999997cm}L{2.6399999999999997cm}L{1.9400000000000002cm}L{2.1399999999999997cm}L{2.1399999999999997cm}@{}}
+\toprule
+\textbf{Mô hình} & \textbf{RMSE return} & \textbf{MAE return} & \textbf{Hit \%} & \textbf{Phát hướng \%} & \textbf{Skill vs Zero} \\
+\midrule
+Zero-Return & 0,01991721 & 0,01314593 & N/A & 0,00 & 0,000000 \\
+Return Persistence & 0,02799544 & 0,02122081 & 36,02 & 83,41 & -0,975684 \\
+Train Mean & 0,02002173 & 0,01342922 & 45,02 & 100,00 & -0,010523 \\
+Always Up & 0,02413346 & 0,01905513 & 45,02 & 100,00 & -0,468189 \\
+Linear Regression & 0,02007960 & 0,01362262 & 52,13 & 100,00 & -0,016373 \\
+Ridge & 0,02005512 & 0,01358783 & 52,61 & 100,00 & -0,013896 \\
+XGBoost & 0,01993855 & 0,01378578 & 45,50 & 100,00 & -0,002144 \\
+LSTM & 0,01985832 & 0,01344152 & 54,98 & 100,00 & 0,005905 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+RMSE và MAE dùng đủ 248 cặp Test; Hit và tỷ lệ phát hướng dùng 211 nhãn khác 0, còn 37 nhãn đứng giá được loại khỏi mẫu số chấm hướng. Skill vs Zero được tính là 1 − MSE model/MSE Zero Return; số dương có lợi, số âm kém baseline về MSE.
+
+LSTM30 có Test RMSE thấp nhất, 0,01985832, và Hit 54,98\%; MSE skill 0,005905 tương đương giảm MSE khoảng 0,59\% so Zero Return trong đoạn Test này. Zero Return vẫn có MAE thấp nhất, 0,01314593. Train Mean là winner đã chọn trên Validation nhưng Test RMSE 0,02002173, kém Zero Return; vì vậy lựa chọn trên Val không bảo đảm thắng trên Test. Không dùng Test để quay lại đổi winner của lượt chạy.
+
+\FloatBarrier
+
+\section{Đối chiếu tái lập giữa CPU và Colab}
+
+\begin{center}
+\begin{minipage}{\textwidth}
+\centering
+\small
+\captionof{table}{RMSE của CPU reference và Colab theo cùng giao thức}
+\label{tab:colab_cpu_gpu}
+\renewcommand{\arraystretch}{1.12}
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{@{}L{4.34cm}L{2.84cm}L{2.84cm}L{2.84cm}L{2.84cm}@{}}
+\toprule
+\textbf{Mô hình} & \textbf{CPU Val} & \textbf{Colab Val} & \textbf{CPU Test} & \textbf{Colab Test} \\
+\midrule
+Zero-Return & 0,01409505 & 0,01409505 & 0,01991721 & 0,01991721 \\
+Return Persistence & 0,01906929 & 0,01906929 & 0,02799544 & 0,02799544 \\
+Train Mean & 0,01398137 & 0,01398137 & 0,02002173 & 0,02002173 \\
+Always Up & 0,01747023 & 0,01747023 & 0,02413346 & 0,02413346 \\
+Linear Regression & 0,01405145 & 0,01405145 & 0,02007960 & 0,02007960 \\
+Ridge & 0,01403525 & 0,01403525 & 0,02005512 & 0,02005512 \\
+XGBoost & 0,01404600 & 0,01406395 & 0,02001732 & 0,01993855 \\
+LSTM & 0,01403266 & 0,01403266 & 0,01985832 & 0,01985832 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
+\end{center}
+
+Cả bảy kiểm tra giao thức đều khớp: hash dữ liệu đã xử lý, hash dữ liệu gốc, thứ tự feature, split, seed, cấu hình train và hash source. Cùng phiên bản TensorFlow và các package được kiểm tra, nhưng phiên bản Python khác nhau. Cả hai lượt chọn cùng winner tổng thể và cùng lookback30 trong họ LSTM.
+
+Cả 16 cặp model/split nằm trong ngưỡng sai lệch RMSE tương đối 5\% dùng cho kiểm tra kỹ thuật. LSTM30 gần trùng ở độ chính xác hiển thị; XGBoost khác khoảng 0,128\% trên Val và 0,392\% trên Test. Do đó không tuyên bố hai môi trường giống từng bit, không coi ngưỡng kỹ thuật 5\% là khoảng tin cậy thống kê hoặc bằng chứng lợi nhuận giao dịch.
+
+Nguồn: CSV/JSON kèm run 20261025T132243824425Z; hai PNG trích nguyên từ notebook. Đối chứng Vietcap ở Chương 4.
+
+\FloatBarrier
 
 % ==========================================
 % TÀI LIỆU THAM KHẢO (CHUẨN IEEE)
