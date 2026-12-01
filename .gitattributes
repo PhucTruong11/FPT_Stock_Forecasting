@@ -11,6 +11,7 @@
 *.gz binary
 *.docx binary
 *.pptx binary
+*.pdf binary
 
 # Preserve exact bytes for new frozen artifacts: their manifests use SHA256.
 models/local_demo/** -text
