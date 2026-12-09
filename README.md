@@ -173,6 +173,10 @@ Tên `latest_experiment.json` thuộc pipeline cũ: **không có nghĩa đó là
 Ridge nhận **vector 6 feature**, không phải chuỗi 60 phiên. LSTM đối chứng v2 dùng **30 quan sát × 16 feature**; 60 là một lookback từng thử và là context chung để đối chiếu một số benchmark. Ridge tối ưu squared error có phạt L2; LSTM v2 dùng Huber, không mặc định mọi model đều train bằng MSE.
 
 ```mermaid
+---
+config:
+  look: classic
+---
 flowchart LR
     S[Snapshot FPT OHLCV có hash] --> Q[Kiểm tra ngày, giá, volume và nến]
     Q --> F[Feature nhân quả và nhãn next observation]
@@ -231,6 +235,10 @@ Ví dụ với snapshot **29/10/2026**, Close **52.700 VND**, Ridge+bias60 cho l
 `/predict` một phiên dùng phân vị residual lịch sử trực tiếp; `/forecast` dùng residual **block-bootstrap** để tạo đường nhiều bước. Không gọi mọi khoảng giá của hai endpoint là cùng một quy trình bootstrap.
 
 ```mermaid
+---
+config:
+  look: classic
+---
 flowchart LR
     R[Close thật đến origin t] --> X[6 feature đã biết]
     X --> M[Ridge đã fit và bias theo chế độ]
